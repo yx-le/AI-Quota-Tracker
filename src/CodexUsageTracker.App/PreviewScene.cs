@@ -19,7 +19,7 @@ internal static class PreviewScene
             var background = new LinearGradientBrush(Color.FromRgb(28, 43, 56), Color.FromRgb(71, 89, 103), 35);
             dc.DrawRectangle(background, null, new Rect(0, 0, 1280, 900));
             dc.DrawEllipse(new SolidColorBrush(Color.FromArgb(25, 164, 211, 216)), null, new Point(240, 760), 690, 450);
-            Text("Codex Usage Tracker", 48, 30, 24, "#F1F5F9");
+            Text("AI Quota Tracker", 48, 30, 24, "#F1F5F9");
             Text(details ? "Details when you need them" : "A quiet glance at your remaining quota", 48, 66, 15, "#CAD5DE");
             dc.DrawRoundedRectangle(new SolidColorBrush(Color.FromRgb(23, 30, 39)), null, new Rect(48, 133, 890, 627), 14, 14);
             dc.DrawRoundedRectangle(new SolidColorBrush(Color.FromRgb(34, 43, 54)), null, new Rect(48, 133, 890, 45), 14, 14);

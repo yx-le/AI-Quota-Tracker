@@ -62,7 +62,7 @@ public sealed class TrackerController : IDisposable
         edgeWindow = new(() => new EdgeBarWindow(this));
         // Prepare the panel before the first click; only optional displays are deferred.
         details = new DetailsWindow(this);
-        tray = new Forms.NotifyIcon { Text = "Codex Usage Tracker", Visible = true, Icon = Drawing.SystemIcons.Information };
+        tray = new Forms.NotifyIcon { Text = "AI Quota Tracker", Visible = true, Icon = Drawing.SystemIcons.Information };
         var menu = new RoundedTrayMenu
         {
             Renderer = new TrayMenuRenderer(), ShowImageMargin = false,
@@ -383,9 +383,9 @@ public sealed class TrackerController : IDisposable
     public void SaveSettings()
     {
         if (PreferencesNotice.StartsWith("Saved preferences could not", StringComparison.Ordinal))
-        { MessageBox.Show(PreferencesNotice, "Codex Usage Tracker"); return; }
+        { MessageBox.Show(PreferencesNotice, "AI Quota Tracker"); return; }
         try { Settings.Save(settingsPath); ApplyWindowSettings(); ViewModel.Notify(); UpdateTray(); }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { MessageBox.Show("Settings could not be saved. Check folder access.", "Codex Usage Tracker"); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { MessageBox.Show("Settings could not be saved. Check folder access.", "AI Quota Tracker"); }
     }
     public bool TrySaveSettings(TrackerSettings candidate, out string error)
     {

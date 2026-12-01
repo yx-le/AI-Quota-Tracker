@@ -1,4 +1,4 @@
-# Codex Usage Tracker
+# AI Quota Tracker
 
 **Your remaining Codex and Antigravity quota, at a glance.** A minimal Windows companion with a movable circle, a slim edge bar, and a system tray menu. Click for reset times and quota details across Codex, Antigravity · Gemini, and Antigravity · Claude & GPT, then get back to work.
 
@@ -10,8 +10,8 @@ Windows 10/11 x64 · C# / .NET 8 / WPF · Uses your existing Codex and Antigravi
 
 ## Get started
 
-1. Open [Windows builds](https://github.com/yx-le/Codex-Usage-Tracker/actions/workflows/build.yml), choose a successful run from **main**, and download **CodexUsageTracker-win-x64** under **Artifacts**. GitHub may require sign-in.
-2. Extract the whole ZIP to a permanent folder and open **CodexUsageTracker.exe**. Keep its companion files together. The portable build includes the .NET runtime and runs without administrator access.
+1. Open [Windows builds](https://github.com/yx-le/AI-Quota-Tracker/actions/workflows/build.yml), choose a successful run from **main**, and download **AIQuotaTracker-win-x64** under **Artifacts**. GitHub may require sign-in.
+2. Extract the whole ZIP to a permanent folder and open **AIQuotaTracker.exe**. Keep its companion files together. The portable build includes the .NET runtime and runs without administrator access.
 3. Find the circular tracker icon in the **system tray beside the clock**. Check Windows' overflow menu if it is hidden. Open **Settings → Display** to enable the circle, edge bar, or both.
 4. **Codex:** Open Codex and sign in normally. The tracker finds `codex.exe` automatically (or select it in **Settings → Advanced**).
 5. **Antigravity (optional):** Install the official Antigravity CLI (`irm https://antigravity.google/cli/install.ps1 | iex`) and run `agy` once to sign in. The tracker reads quota via `agy -p /usage --output-format json` without consuming model quota. You can turn Antigravity monitoring on or off in **Settings → Display**.

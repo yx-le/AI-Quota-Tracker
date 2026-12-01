@@ -52,7 +52,7 @@ public partial class App : Application
                 File.WriteAllText(Path.Combine(e.Args[1], "preview-error.txt"), exception.ToString());
                 Shutdown(1); return;
             }
-            MessageBox.Show("The tracker cannot access its local settings. Check access to %LOCALAPPDATA%\\CodexUsageTracker.", "Codex Usage Tracker");
+            MessageBox.Show("The tracker cannot access its local settings. Check access to %LOCALAPPDATA%\\CodexUsageTracker.", "AI Quota Tracker");
             Shutdown(1);
         }
     }

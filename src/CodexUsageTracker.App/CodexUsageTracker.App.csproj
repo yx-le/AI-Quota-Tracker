@@ -6,7 +6,7 @@
     <UseWindowsForms>true</UseWindowsForms>
     <ImplicitUsings>disable</ImplicitUsings>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
-    <AssemblyName>CodexUsageTracker</AssemblyName>
+    <AssemblyName>AIQuotaTracker</AssemblyName>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>Assets/app.ico</ApplicationIcon>
     <!-- WPF owns the message loop and reads DPI awareness from the manifest; WinForms is tray-only. -->
