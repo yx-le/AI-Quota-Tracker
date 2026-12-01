@@ -11,7 +11,7 @@ internal sealed class CodexStartupWatcher : IDisposable
     private void Tick(object? sender, EventArgs e)
     {
         if (!StartupRegistration.IsEnabled) { Application.Current.Shutdown(); return; }
-        var running = CodexLocator.IsRunning();
+        var running = CodexLocator.IsRunning() || AntigravityLocator.IsRunning();
         if (running && !wasRunning)
         {
             if (Mutex.TryOpenExisting(@"Local\CodexUsageTracker", out var active)) active.Dispose();

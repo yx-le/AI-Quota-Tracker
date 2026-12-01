@@ -16,15 +16,19 @@ public partial class SettingsPage : UserControl
         ThemeChoice.SelectedIndex = settings.Theme == "Light" ? 1 : settings.Theme == "Dark" ? 2 : 0;
         Executable.Text = settings.CodexExecutable;
         EdgeEnabled.IsChecked = settings.EdgeBar;
+        MonitorAg.IsChecked = settings.MonitorAntigravity;
+        ProviderChoice.SelectedIndex = settings.ActiveProvider == "Gemini" ? 1 : settings.ActiveProvider == "ClaudeGpt" ? 2 : 0;
+        RefreshAntigravityConnection();
         CircleTransparency.Value = settings.CircleTransparency;
         EdgeTransparency.Value = settings.EdgeTransparency;
         PanelTransparency.Value = settings.PanelTransparency;
         UpdateTransparencyLabels();
         // Subscribe after initialization: populating controls must never overwrite
         // the preferences loaded from disk with XAML defaults.
-        foreach (var checkbox in new[] { OnlyRunning, Floating, EdgeEnabled, Alerts })
+        foreach (var checkbox in new[] { OnlyRunning, Floating, EdgeEnabled, Alerts, MonitorAg })
             checkbox.Click += (_, _) => SaveDisplayPreferences();
         ThemeChoice.SelectionChanged += (_, _) => SaveDisplayPreferences();
+        ProviderChoice.SelectionChanged += (_, _) => SaveDisplayPreferences();
         foreach (var slider in new[] { CircleTransparency, EdgeTransparency, PanelTransparency })
             slider.ValueChanged += (_, _) => { UpdateTransparencyLabels(); SaveDisplayPreferences(); };
         Warning.TextChanged += (_, _) => SaveAdvancedPreferences();
@@ -62,6 +66,8 @@ public partial class SettingsPage : UserControl
         settings.OnlyWhileCodexRunning = OnlyRunning.IsChecked == true;
         settings.FloatingWidget = Floating.IsChecked == true;
         settings.AlertsEnabled = Alerts.IsChecked == true;
+        settings.MonitorAntigravity = MonitorAg.IsChecked == true;
+        settings.ActiveProvider = ProviderChoice.SelectedIndex switch { 1 => "Gemini", 2 => "ClaudeGpt", _ => "Codex" };
         settings.Theme = ((ComboBoxItem)ThemeChoice.SelectedItem).Content.ToString()!;
         settings.CircleTransparency = (int)CircleTransparency.Value;
         settings.EdgeTransparency = (int)EdgeTransparency.Value;
@@ -84,6 +90,23 @@ public partial class SettingsPage : UserControl
         if (!controller.TrySaveSettings(settings, out var error)) { Validation.Text = error; return false; }
         Validation.Text = "Saved automatically";
         return true;
+    }
+    private void RefreshAntigravityConnection()
+    {
+        AgConnection.Text = controller.AntigravitySignedIn
+            ? (controller.AntigravityEmail.Length > 0 ? "Signed in as " + controller.AntigravityEmail : "Signed in with Google")
+            : "Not signed in · local Antigravity only";
+        AgSignOutButton.IsEnabled = controller.AntigravitySignedIn;
+    }
+    private async void SignInAntigravity(object sender, RoutedEventArgs e)
+    {
+        AgSignInButton.IsEnabled = false; AgNotice.Text = "Finish signing in with Google in your browser…";
+        var message = await controller.SignInAntigravityAsync(AgClientId.Text, AgClientSecret.Password);
+        AgClientSecret.Clear(); AgNotice.Text = message; RefreshAntigravityConnection(); AgSignInButton.IsEnabled = true;
+    }
+    private void SignOutAntigravity(object sender, RoutedEventArgs e)
+    {
+        controller.SignOutAntigravity(); AgNotice.Text = "Signed out. Stored Google access was deleted."; RefreshAntigravityConnection();
     }
     private void ChangeStartup(object sender, RoutedEventArgs e)
     {

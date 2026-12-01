@@ -1,0 +1,207 @@
+using System.Text.Json;
+using CodexUsageTracker.Core;
+using Xunit;
+
+namespace CodexUsageTracker.Tests;
+
+public sealed class AntigravityTests : IDisposable
+{
+    private readonly string directory = Path.Combine(Path.GetTempPath(), "CodexUsageTracker.Tests", Guid.NewGuid().ToString("N"));
+    private static AntigravitySnapshot Parse(string json, DateTimeOffset? now = null, string source = "Antigravity local")
+    {
+        using var doc = JsonDocument.Parse(json);
+        return AntigravityQuotaParser.Parse(doc.RootElement, now ?? DateTimeOffset.UtcNow, source);
+    }
+
+    [Fact]
+    public void ParsesRetrieveUserQuotaSummaryGroups()
+    {
+        var now = DateTimeOffset.Parse("2026-10-14T00:00:00Z");
+        var snap = Parse("""
+        {
+          "quotaInfo": {
+            "groups": [
+              {
+                "groupId": "gemini-models",
+                "displayName": "Gemini Models",
+                "buckets": [
+                  { "window": "fiveHour", "remainingFraction": 0.75, "resetTime": "2026-10-14T04:30:00Z" },
+                  { "window": "weekly", "remainingFraction": 0.90, "resetTime": 1792540800 }
+                ]
+              },
+              {
+                "groupId": "3p-models",
+                "displayName": "Claude and GPT models",
+                "buckets": [
+                  { "bucketId": "3p-5h", "remainingFraction": 0.40, "resetTime": "2026-10-14T02:15:00Z" },
+                  { "bucketId": "3p-weekly", "remainingFraction": 0.65, "resetTime": "2026-10-20T12:00:00Z" }
+                ]
+              }
+            ]
+          }
+        }
+        """, now);
+        Assert.True(snap.HasData);
+        Assert.Equal(2, snap.Pools.Count);
+        var gemini = snap.Pool(AntigravityPools.Gemini)!;
+        var claude = snap.Pool(AntigravityPools.ClaudeGpt)!;
+        Assert.Equal(75, gemini.FiveHour!.RemainingPercent, 1);
+        Assert.Equal(90, gemini.Weekly!.RemainingPercent, 1);
+        Assert.Equal(DateTimeOffset.FromUnixTimeSeconds(1792540800), gemini.Weekly.ResetsAt);
+        Assert.Equal(40, claude.FiveHour!.RemainingPercent, 1);
+        Assert.Equal(65, claude.Weekly!.RemainingPercent, 1);
+    }
+
+    [Fact]
+    public void ParsesGetUserStatusAndPicksMostConstrainedModelPerPool()
+    {
+        var now = DateTimeOffset.Parse("2026-10-14T00:00:00Z");
+        var snap = Parse("""
+        {
+          "userStatus": {
+            "email": "dev@example.com",
+            "planStatus": { "planInfo": { "planName": "Pro" } },
+            "cascadeModelConfigData": {
+              "clientModelConfigs": [
+                { "label": "Gemini 3.1 Pro", "quotaInfo": { "remainingFraction": 0.8, "resetTime": "2026-10-14T03:00:00Z" } },
+                { "label": "Gemini 3 Flash", "quotaInfo": { "remainingFraction": 0.55, "resetTime": "2026-10-14T02:00:00Z" } },
+                { "label": "Claude Sonnet", "quotaInfo": { "remainingFraction": 0.3, "resetTime": "2026-10-18T00:00:00Z" } },
+                { "label": "GPT-OSS", "quotaInfo": { "remainingFraction": 0.9, "resetTime": "2026-10-18T00:00:00Z" } }
+              ]
+            }
+          }
+        }
+        """, now);
+        Assert.Equal("dev@example.com", snap.AccountEmail);
+        Assert.Equal("Pro", snap.PlanName);
+        var gemini = snap.Pool(AntigravityPools.Gemini)!;
+        var claude = snap.Pool(AntigravityPools.ClaudeGpt)!;
+        Assert.Equal(55, gemini.FiveHour!.RemainingPercent, 1);
+        Assert.Null(gemini.Weekly);
+        Assert.Null(claude.FiveHour);
+        Assert.Equal(30, claude.Weekly!.RemainingPercent, 1);
+    }
+
+    [Fact]
+    public void ParsesFetchAvailableModelsMapAndArray()
+    {
+        var now = DateTimeOffset.Parse("2026-10-14T00:00:00Z");
+        var fromMap = Parse("""
+        {
+          "models": {
+            "gemini-4-neon": { "displayName": "Gemini 4 Neon", "quotaInfo": { "remainingFraction": 0.62, "resetTime": "2026-10-14T04:00:00Z" } },
+            "claude-opus": { "displayName": "Claude Opus", "quotaInfo": { "remainingFraction": 0.25, "resetTime": "2026-10-14T03:00:00Z" } }
+          }
+        }
+        """, now, "Antigravity cloud");
+        Assert.Equal(62, fromMap.Pool(AntigravityPools.Gemini)!.FiveHour!.RemainingPercent, 1);
+        Assert.Equal(25, fromMap.Pool(AntigravityPools.ClaudeGpt)!.FiveHour!.RemainingPercent, 1);
+
+        var cliSnake = Parse("""
+        {
+          "groups": [
+            {
+              "group_id": "gemini-models",
+              "buckets": [
+                { "window": "5h", "remaining_fraction": 0.85, "reset_in_seconds": 7200 },
+                { "window": "weekly", "remaining_fraction": 0.50, "reset_time": "2026-10-20T00:00:00Z" }
+              ]
+            }
+          ]
+        }
+        """, now, "Antigravity CLI");
+        Assert.Equal(85, cliSnake.Pool(AntigravityPools.Gemini)!.FiveHour!.RemainingPercent, 1);
+        Assert.Equal(now.AddSeconds(7200), cliSnake.Pool(AntigravityPools.Gemini)!.FiveHour!.ResetsAt);
+        Assert.Equal(50, cliSnake.Pool(AntigravityPools.Gemini)!.Weekly!.RemainingPercent, 1);
+
+        var realAgy = Parse("""
+        {"conversation_id":"","status":"SUCCESS","command":{"name":"usage","data":{"groups":[{"name":"Gemini Models","buckets":[{"id":"gemini-weekly","window":"weekly","remaining_fraction":0.9355,"reset_time":"2026-12-08T07:21:48Z"},{"id":"gemini-5h","window":"5h","remaining_fraction":0.7489,"reset_time":"2026-12-01T19:06:31Z"}]},{"name":"Claude and GPT models","buckets":[{"id":"3p-weekly","window":"weekly","remaining_fraction":0.1951,"reset_time":"2026-12-06T20:44:53Z"},{"id":"3p-5h","window":"5h","remaining_fraction":0,"reset_time":"2026-12-01T19:19:11Z"}]}]}}}
+        """, now, "Antigravity CLI");
+        Assert.True(realAgy.HasData);
+        Assert.Equal(74.89, realAgy.Pool(AntigravityPools.Gemini)!.FiveHour!.RemainingPercent, 1);
+        Assert.Equal(93.55, realAgy.Pool(AntigravityPools.Gemini)!.Weekly!.RemainingPercent, 1);
+        Assert.Equal(0, realAgy.Pool(AntigravityPools.ClaudeGpt)!.FiveHour!.RemainingPercent, 1);
+        Assert.Equal(19.51, realAgy.Pool(AntigravityPools.ClaudeGpt)!.Weekly!.RemainingPercent, 1);
+    }
+
+    [Theory]
+    [InlineData("{}")]
+    [InlineData("null")]
+    [InlineData("""{"groups":[{"groupId":"gemini-models","buckets":[{"window":"5h","remainingFraction":-0.1}]}]}""")]
+    [InlineData("""{"groups":[{"groupId":"gemini-models","buckets":[{"window":"5h","remainingFraction":1.5}]}]}""")]
+    [InlineData("""{"groups":[{"groupId":"unknown-models","buckets":[{"window":"5h","remainingFraction":0.5}]}]}""")]
+    public void RejectsMalformedOrOutOfRangeFractions(string json) => Assert.False(Parse(json).HasData);
+
+    [Fact]
+    public void CompactSelectionHonorsPreferenceAndAutoLowest()
+    {
+        var now = DateTimeOffset.UtcNow;
+        var snap = new AntigravitySnapshot(now, "Antigravity local", new[]
+        {
+            new AntigravityPoolSnapshot(AntigravityPools.Gemini, "Gemini Models", new(20, 300, now.AddHours(2)), new(30, 10080, now.AddDays(3))),
+            new AntigravityPoolSnapshot(AntigravityPools.ClaudeGpt, "Claude & GPT", new(85, 300, now.AddHours(2)), new(10, 10080, now.AddDays(3)))
+        });
+        Assert.Equal(AntigravityPools.ClaudeGpt, snap.SelectCompact("Auto", now).PoolId);
+        Assert.Equal(AntigravityPools.Gemini, snap.SelectCompact("Gemini", now).PoolId);
+        Assert.Equal(AntigravityPools.ClaudeGpt, snap.SelectCompact("ClaudeGpt", now).PoolId);
+    }
+
+    [Fact]
+    public void PkceAuthorizeUrlAndCallbackValidationWork()
+    {
+        var (verifier, challenge) = AntigravityOAuth.CreatePkcePair();
+        Assert.True(verifier.Length >= 43);
+        Assert.True(challenge.Length >= 43);
+        var url = AntigravityOAuth.BuildAuthorizeUrl(AntigravityOAuth.DefaultClientId, "http://localhost:51121/oauth-callback", challenge, "st123");
+        Assert.Contains("code_challenge_method=S256", url);
+        Assert.Contains("state=st123", url);
+        Assert.Contains("cclog", url);
+
+        var customUrl = AntigravityOAuth.BuildAuthorizeUrl("custom-client-123.apps.googleusercontent.com", "http://localhost:51121/oauth-callback", challenge, "st123");
+        Assert.Contains("cloud-platform", customUrl);
+        Assert.DoesNotContain("cclog", customUrl);
+        Assert.DoesNotContain("experimentsandconfigs", customUrl);
+
+        Assert.True(AntigravityOAuth.TryParseCallbackQuery("http://localhost:51121/oauth-callback?code=abc&state=st123", "st123", out var code, out _));
+        Assert.Equal("abc", code);
+        Assert.False(AntigravityOAuth.TryParseCallbackQuery("?code=abc&state=wrong", "st123", out _, out var err));
+        Assert.Contains("state", err, StringComparison.OrdinalIgnoreCase);
+        Assert.False(AntigravityOAuth.TryParseCallbackQuery("?error=access_denied&state=st123", "st123", out _, out var oauthErr));
+        Assert.Contains("access_denied", oauthErr);
+    }
+
+    [Fact]
+    public void DpapiTokenStoreRoundTripsAndDeletes()
+    {
+        var store = new DpapiTokenStore(directory);
+        Assert.False(store.Exists);
+        var expected = new AntigravityOAuthTokens("acc", "ref", DateTimeOffset.Parse("2026-10-14T05:00:00Z"), "u@example.com", "proj-1", "cid", "csec");
+        store.Save(expected);
+        Assert.True(store.Exists);
+        Assert.Equal(expected, store.Load());
+        store.Delete();
+        Assert.False(store.Exists);
+        Assert.Null(store.Load());
+    }
+
+    [Fact]
+    public void AntigravityAlertsDeduplicateAndIgnoreStaleOrUnavailable()
+    {
+        var now = DateTimeOffset.UtcNow;
+        var policy = new AlertPolicy();
+        var settings = new TrackerSettings();
+        var snap = new AntigravitySnapshot(now, "Antigravity local", new[]
+        {
+            new AntigravityPoolSnapshot(AntigravityPools.Gemini, "Gemini Models", new(80, 300, now.AddHours(2)), null),
+            new AntigravityPoolSnapshot(AntigravityPools.ClaudeGpt, "Claude & GPT", new(95, 300, now.AddHours(2)), null)
+        });
+        var first = policy.EvaluateAntigravity(snap, settings, now);
+        Assert.Equal(2, first.Count);
+        Assert.Empty(policy.EvaluateAntigravity(snap, settings, now));
+        Assert.Empty(policy.EvaluateAntigravity(snap with { ObservedAt = now.AddMinutes(-10) }, settings, now));
+        Assert.Empty(policy.EvaluateAntigravity(snap with { Source = "N/A" }, settings, now));
+        Assert.Empty(policy.EvaluateAntigravity(snap, new TrackerSettings { MonitorAntigravity = false }, now));
+    }
+
+    public void Dispose() { if (Directory.Exists(directory)) Directory.Delete(directory, true); }
+}

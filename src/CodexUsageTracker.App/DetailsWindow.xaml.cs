@@ -16,6 +16,7 @@ public partial class DetailsWindow : Window
     private void HideInsteadOfClose(object? sender, CancelEventArgs e) { e.Cancel = true; Hide(); }
     private async void Refresh(object sender, RoutedEventArgs e) => await controller.RefreshAsync();
     private void Settings(object sender, RoutedEventArgs e) => controller.ShowSettings();
+    private void CycleProvider(object sender, RoutedEventArgs e) => controller.CycleProvider();
     private void Collapse(object sender, RoutedEventArgs e) => Hide();
     private void DragWindow(object sender, MouseButtonEventArgs e) { if (e.LeftButton == MouseButtonState.Pressed) DragMove(); }
     private void OnKeyDown(object sender, KeyEventArgs e)
@@ -45,6 +46,6 @@ public partial class DetailsWindow : Window
         var content = IsSettingsPage && SettingsHost.Content is SettingsPage settings
             ? (FrameworkElement)settings.FindName("SettingsContent") : UsageContent;
         content.Measure(new Size(Math.Max(1, width - 7), double.PositiveInfinity));
-        return Math.Max(480, Math.Ceiling(content.DesiredSize.Height) + (IsSettingsPage ? 144 : 84));
+        return Math.Max(460, Math.Ceiling(content.DesiredSize.Height) + (IsSettingsPage ? 144 : 80));
     }
 }

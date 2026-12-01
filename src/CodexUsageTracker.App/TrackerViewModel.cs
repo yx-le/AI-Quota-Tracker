@@ -2,15 +2,56 @@ using System.ComponentModel;
 
 namespace CodexUsageTracker.App;
 
+// One quota window as the details panel shows it.
+public sealed class WindowView
+{
+    public string Remaining { get; init; } = "N/A";
+    public double Value { get; init; }
+    public Brush Brush { get; init; } = Brushes.Gray;
+    public Brush TrackBrush { get; init; } = Brushes.Gray;
+    public string Reset { get; init; } = "Reset time unavailable";
+    public string ResetDate { get; init; } = "Reset date unavailable";
+    public QuotaStatus Status { get; init; }
+}
+
 public sealed class TrackerViewModel : INotifyPropertyChanged
 {
+    // Codex reading (property name kept for existing callers and tests).
     public UsageSnapshot Snapshot { get; set; } = UsageSnapshot.Unavailable(DateTimeOffset.UtcNow);
+    public AntigravitySnapshot AgSnapshot { get; set; } = AntigravitySnapshot.Unavailable(DateTimeOffset.UtcNow);
     public string SourceDetail { get; set; } = "Connecting to Codex…";
+    public string AntigravitySourceDetail { get; set; } = "Checking Antigravity…";
+    public string AntigravityEmail { get; set; } = "";
+    public bool AntigravitySignedIn { get; set; }
     public bool Busy { get; set; }
     public bool CodexRunning { get; set; }
+    public bool AntigravityRunning { get; set; }
     public TrackerSettings Settings { get; set; } = new();
-    public QuotaStatus FiveStatus => QuotaStatusPolicy.Evaluate(Snapshot.FiveHour, Snapshot.IsStale(Now), Settings, Now);
-    public QuotaStatus WeekStatus => QuotaStatusPolicy.Evaluate(Snapshot.Weekly, Snapshot.IsStale(Now), Settings, Now);
+
+    private DateTimeOffset Now => DateTimeOffset.UtcNow;
+    private bool Valid(QuotaWindow? window) => window is not null && !window.HasExpired(Now);
+    private static Brush Resource(string key) => (Brush)Application.Current.FindResource(key);
+
+    // ----- Which provider the compact displays (circle, edge bar, tray) show -----
+    public string ResolvedProvider =>
+        !Settings.MonitorAntigravity ? "Codex"
+        : Settings.ActiveProvider is "Gemini" or "ClaudeGpt" ? Settings.ActiveProvider
+        : "Codex";
+    private bool CompactIsAntigravity => ResolvedProvider is "Gemini" or "ClaudeGpt";
+    public UsageSnapshot Compact => ResolvedProvider switch
+    {
+        "Gemini" => AgSnapshot.ToUsageSnapshot("Gemini", Now),
+        "ClaudeGpt" => AgSnapshot.ToUsageSnapshot("ClaudeGpt", Now),
+        _ => Snapshot
+    };
+    public string CompactProviderBadge => ResolvedProvider switch { "Gemini" => "GM", "ClaudeGpt" => "CL", _ => "CX" };
+    public string CompactProviderTooltip => ResolvedProvider switch { "Gemini" => "Antigravity · Gemini", "ClaudeGpt" => "Antigravity · Claude & GPT", _ => "Codex" };
+    public string CompactModeLabel => ResolvedProvider switch { "Gemini" => "Gemini", "ClaudeGpt" => "Claude & GPT", _ => "Codex" };
+    public string ActiveProviderChoice => ResolvedProvider;
+
+    // ----- Compact displays -----
+    public QuotaStatus FiveStatus => QuotaStatusPolicy.Evaluate(Compact.FiveHour, Compact.IsStale(Now), Settings, Now);
+    public QuotaStatus WeekStatus => QuotaStatusPolicy.Evaluate(Compact.Weekly, Compact.IsStale(Now), Settings, Now);
     public QuotaStatus OverallStatus => (QuotaStatus)Math.Max((int)FiveStatus, (int)WeekStatus);
     public Brush FiveBrush => StatusBrush(FiveStatus, "AccentBrush");
     public Brush WeekBrush => StatusBrush(WeekStatus, "WeekBrush");
@@ -21,14 +62,14 @@ public sealed class TrackerViewModel : INotifyPropertyChanged
     public bool WeekExhausted => WeekStatus == QuotaStatus.Exhausted;
     public bool FiveStale => FiveStatus == QuotaStatus.Stale;
     public bool WeekStale => WeekStatus == QuotaStatus.Stale;
-    public Brush FiveTrackBrush => FiveExhausted ? FiveBrush : (Brush)Application.Current.FindResource("TrackBrush");
-    public Brush WeekTrackBrush => WeekExhausted ? WeekBrush : (Brush)Application.Current.FindResource("TrackBrush");
+    public Brush FiveTrackBrush => FiveExhausted ? FiveBrush : Resource("TrackBrush");
+    public Brush WeekTrackBrush => WeekExhausted ? WeekBrush : Resource("TrackBrush");
     public string WidgetStatus => OverallStatus switch
     {
         QuotaStatus.Exhausted => "EMPTY", QuotaStatus.Critical => "CRITICAL", QuotaStatus.Warning => "LOW",
         QuotaStatus.ResetDue => "RESET", QuotaStatus.Stale => "STALE", _ => Status
     };
-    public string WarningText => string.Join("\n", new[] { WarningFor("5-hour", FiveStatus, Snapshot.FiveHour), WarningFor("Weekly", WeekStatus, Snapshot.Weekly) }.Where(value => value.Length > 0));
+    public string WarningText => string.Join("\n", new[] { WarningFor("5-hour", FiveStatus, Compact.FiveHour), WarningFor("Weekly", WeekStatus, Compact.Weekly) }.Where(value => value.Length > 0));
     public Visibility WarningVisibility => WarningText.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
     public bool CanRefresh => !Busy;
     private static string WarningFor(string label, QuotaStatus status, QuotaWindow? quota) => status switch
@@ -38,32 +79,92 @@ public sealed class TrackerViewModel : INotifyPropertyChanged
         QuotaStatus.Warning => $"{label} quota low · {quota!.RemainingPercent:0}% remaining",
         QuotaStatus.ResetDue => $"{label} reset due · checking for fresh quota", _ => ""
     };
-    private static Brush StatusBrush(QuotaStatus status, string healthy) => (Brush)Application.Current.FindResource(status switch
+    private static Brush StatusBrush(QuotaStatus status, string healthy) => Resource(status switch
     {
         QuotaStatus.Exhausted or QuotaStatus.Critical => "CriticalBrush",
         QuotaStatus.Warning => "WarningBrush",
         QuotaStatus.Unknown or QuotaStatus.Stale or QuotaStatus.ResetDue => "MutedBrush", _ => healthy
     });
-    private DateTimeOffset Now => DateTimeOffset.UtcNow;
-    private bool Valid(QuotaWindow? window) => window is not null && !window.HasExpired(Now);
-    public string FiveRemaining => Valid(Snapshot.FiveHour) ? $"{Snapshot.FiveHour!.RemainingPercent:0}%" : "N/A";
-    public string WeekRemaining => Valid(Snapshot.Weekly) ? $"{Snapshot.Weekly!.RemainingPercent:0}%" : "N/A";
+    public string FiveRemaining => Valid(Compact.FiveHour) ? $"{Compact.FiveHour!.RemainingPercent:0}%" : "N/A";
+    public string WeekRemaining => Valid(Compact.Weekly) ? $"{Compact.Weekly!.RemainingPercent:0}%" : "N/A";
     public string FiveCompact => FiveRemaining.TrimEnd('%');
     public string WeekCompact => WeekRemaining.TrimEnd('%');
-    public string FiveUnit => Valid(Snapshot.FiveHour) ? "%" : "";
-    public string WeekUnit => Valid(Snapshot.Weekly) ? "%" : "";
-    public double FiveValue => Valid(Snapshot.FiveHour) ? Snapshot.FiveHour!.RemainingPercent : 0;
-    public double WeekValue => Valid(Snapshot.Weekly) ? Snapshot.Weekly!.RemainingPercent : 0;
-    public string FiveUsed => Valid(Snapshot.FiveHour) ? $"{Snapshot.FiveHour!.UsedPercent:0}% used" : "Quota unavailable";
-    public string WeekUsed => Valid(Snapshot.Weekly) ? $"{Snapshot.Weekly!.UsedPercent:0}% used" : "Quota unavailable";
-    public string FiveReset => Snapshot.FiveHour?.Countdown(Now) ?? "Reset time unavailable";
-    public string WeekReset => Snapshot.Weekly?.Countdown(Now) ?? "Reset time unavailable";
-    public string FiveResetDate => Snapshot.FiveHour?.ResetDateTime() ?? "Reset date unavailable";
-    public string WeekResetDate => Snapshot.Weekly?.ResetDateTime() ?? "Reset date unavailable";
-    public string Status => !Snapshot.HasData ? "N/A" : Snapshot.Source.StartsWith("Preview", StringComparison.Ordinal) ? "DEMO" : Snapshot.IsStale(Now) ? "STALE" : Snapshot.FiveHour?.HasExpired(Now) == true || Snapshot.Weekly?.HasExpired(Now) == true ? "RESET DUE" : Snapshot.Source == "Codex app-server" ? "LIVE" : "LOCAL";
-    public string LastUpdated => !Snapshot.HasData ? "No quota reading yet" : $"Last reading {Snapshot.ObservedAt.ToLocalTime():ddd HH:mm:ss} · {(int)Math.Max(0, (Now - Snapshot.ObservedAt).TotalMinutes)}m ago";
+    public string FiveUnit => Valid(Compact.FiveHour) ? "%" : "";
+    public string WeekUnit => Valid(Compact.Weekly) ? "%" : "";
+    public double FiveValue => Valid(Compact.FiveHour) ? Compact.FiveHour!.RemainingPercent : 0;
+    public double WeekValue => Valid(Compact.Weekly) ? Compact.Weekly!.RemainingPercent : 0;
+    public string FiveReset => Compact.FiveHour?.Countdown(Now) ?? "Reset time unavailable";
+    public string WeekReset => Compact.Weekly?.Countdown(Now) ?? "Reset time unavailable";
+    public string Status => StatusFor(Compact);
+    private string StatusFor(UsageSnapshot snapshot) => !snapshot.HasData ? "N/A" : snapshot.Source.StartsWith("Preview", StringComparison.Ordinal) ? "DEMO"
+        : snapshot.IsStale(Now) ? "STALE" : snapshot.FiveHour?.HasExpired(Now) == true || snapshot.Weekly?.HasExpired(Now) == true ? "RESET DUE"
+        : snapshot.Source is "Codex app-server" or "Antigravity CLI" or "Antigravity local" ? "LIVE" : snapshot.Source == "Antigravity cloud" ? "CLOUD" : "LOCAL";
+    public string LastUpdated => LastUpdatedFor(Compact);
+    private string LastUpdatedFor(UsageSnapshot snapshot) => !snapshot.HasData ? "No quota reading yet"
+        : $"Last reading {snapshot.ObservedAt.ToLocalTime():ddd HH:mm:ss} · {(int)Math.Max(0, (Now - snapshot.ObservedAt).TotalMinutes)}m ago";
     public string Connection => CodexRunning ? "Codex is running" : "Codex is not running";
     public string RefreshLabel => Busy ? "Updating…" : "Refresh";
+    public bool AnyRunning => CodexRunning || (Settings.MonitorAntigravity && AntigravityRunning);
+
+    // ----- Details panel: Codex -----
+    private WindowView View(QuotaWindow? window, bool stale, string healthy)
+    {
+        var status = QuotaStatusPolicy.Evaluate(window, stale, Settings, Now);
+        var brush = StatusBrush(status, healthy);
+        return new WindowView
+        {
+            Remaining = Valid(window) ? $"{window!.RemainingPercent:0}%" : "N/A",
+            Value = Valid(window) ? window!.RemainingPercent : 0,
+            Brush = brush,
+            TrackBrush = status == QuotaStatus.Exhausted ? brush : Resource("TrackBrush"),
+            Reset = window?.Countdown(Now) ?? "Reset time unavailable",
+            ResetDate = window?.ResetDateTime() ?? "Reset date unavailable",
+            Status = status
+        };
+    }
+    public WindowView CodexFive => View(Snapshot.FiveHour, Snapshot.IsStale(Now), "AccentBrush");
+    public WindowView CodexWeek => View(Snapshot.Weekly, Snapshot.IsStale(Now), "WeekBrush");
+    public string CodexStatus => StatusFor(Snapshot);
+    public string CodexLastUpdated => LastUpdatedFor(Snapshot);
+    public Brush CodexStatusBrush => StatusBrush((QuotaStatus)Math.Max((int)CodexFive.Status, (int)CodexWeek.Status), "AccentBrush");
+    public string CodexWarningText => string.Join("\n", new[] { WarningFor("5-hour", CodexFive.Status, Snapshot.FiveHour), WarningFor("Weekly", CodexWeek.Status, Snapshot.Weekly) }.Where(value => value.Length > 0));
+    public Visibility CodexWarningVisibility => CodexWarningText.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
+
+    // ----- Details panel: Antigravity -----
+    public Visibility AntigravityVisibility => Settings.MonitorAntigravity ? Visibility.Visible : Visibility.Collapsed;
+    private bool AgStale => AgSnapshot.IsStale(Now);
+    private WindowView AgView(string pool, bool five) => View(five ? AgSnapshot.Pool(pool)?.FiveHour : AgSnapshot.Pool(pool)?.Weekly, AgStale, five ? "AccentBrush" : "WeekBrush");
+    public WindowView AgGeminiFive => AgView(AntigravityPools.Gemini, true);
+    public WindowView AgGeminiWeek => AgView(AntigravityPools.Gemini, false);
+    public WindowView AgClaudeFive => AgView(AntigravityPools.ClaudeGpt, true);
+    public WindowView AgClaudeWeek => AgView(AntigravityPools.ClaudeGpt, false);
+    private QuotaStatus AgWorst => (QuotaStatus)new[] { AgGeminiFive, AgGeminiWeek, AgClaudeFive, AgClaudeWeek }.Max(view => (int)view.Status);
+    public string AgStatus => !AgSnapshot.HasData ? (AntigravitySignedIn || AntigravityRunning ? "N/A" : "NOT CONNECTED") : AgSnapshot.Source.StartsWith("Preview", StringComparison.Ordinal) ? "DEMO"
+        : AgStale ? "STALE" : AgSnapshot.Pools.Any(pool => pool.FiveHour?.HasExpired(Now) == true || pool.Weekly?.HasExpired(Now) == true) ? "RESET DUE"
+        : AgSnapshot.Source is "Antigravity CLI" or "Antigravity local" ? "LIVE" : AgSnapshot.Source == "Antigravity cloud" ? "CLOUD" : "LOCAL";
+    public Brush AgStatusBrush => StatusBrush(AgSnapshot.HasData ? AgWorst : QuotaStatus.Unknown, "AccentBrush");
+    public Brush AgGeminiStatusBrush => StatusBrush(AgSnapshot.Pool(AntigravityPools.Gemini)?.HasData == true ? (QuotaStatus)Math.Max((int)AgGeminiFive.Status, (int)AgGeminiWeek.Status) : QuotaStatus.Unknown, "AccentBrush");
+    public Brush AgClaudeStatusBrush => StatusBrush(AgSnapshot.Pool(AntigravityPools.ClaudeGpt)?.HasData == true ? (QuotaStatus)Math.Max((int)AgClaudeFive.Status, (int)AgClaudeWeek.Status) : QuotaStatus.Unknown, "AccentBrush");
+    public string AgLastUpdated => !AgSnapshot.HasData ? "No quota reading yet"
+        : $"Last reading {AgSnapshot.ObservedAt.ToLocalTime():ddd HH:mm:ss} · {(int)Math.Max(0, (Now - AgSnapshot.ObservedAt).TotalMinutes)}m ago";
+    public string AgSourceDetail => AntigravitySourceDetail;
+    public string AgPlanLine => string.Join(" · ", new[] { AgSnapshot.AccountEmail, AgSnapshot.PlanName }.Where(value => !string.IsNullOrWhiteSpace(value)));
+    public Visibility AgPlanVisibility => AgPlanLine.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
+    public string AgWarningText => string.Join("\n", new[]
+    {
+        WarningFor("Gemini 5-hour", AgGeminiFive.Status, AgSnapshot.Pool(AntigravityPools.Gemini)?.FiveHour),
+        WarningFor("Gemini weekly", AgGeminiWeek.Status, AgSnapshot.Pool(AntigravityPools.Gemini)?.Weekly),
+        WarningFor("Claude & GPT 5-hour", AgClaudeFive.Status, AgSnapshot.Pool(AntigravityPools.ClaudeGpt)?.FiveHour),
+        WarningFor("Claude & GPT weekly", AgClaudeWeek.Status, AgSnapshot.Pool(AntigravityPools.ClaudeGpt)?.Weekly)
+    }.Where(value => value.Length > 0));
+    public Visibility AgWarningVisibility => AgWarningText.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
+    public Visibility GeminiPoolVisibility => AgSnapshot.Pool(AntigravityPools.Gemini) is null && AgSnapshot.HasData ? Visibility.Collapsed : Visibility.Visible;
+    public Visibility ClaudePoolVisibility => AgSnapshot.Pool(AntigravityPools.ClaudeGpt) is null && AgSnapshot.HasData ? Visibility.Collapsed : Visibility.Visible;
+
+    // Cheap change detector so the panel only rebinds when something visible changed.
+    public string DetailsState => string.Join("|", FiveReset, WeekReset, LastUpdated, Status, CodexLastUpdated, AgLastUpdated, AgStatus,
+        AgGeminiFive.Reset, AgGeminiWeek.Reset, AgClaudeFive.Reset, AgClaudeWeek.Reset, ResolvedProvider, CodexRunning, AntigravityRunning);
+
     public event PropertyChangedEventHandler? PropertyChanged;
     public void Notify() => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(null));
 }

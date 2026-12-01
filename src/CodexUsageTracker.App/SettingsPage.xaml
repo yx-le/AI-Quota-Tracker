@@ -63,11 +63,18 @@
                 <CheckBox x:Name="EdgeEnabled" Content="Slim edge bar" Margin="0,0,0,0"/>
                 <TextBlock Text="A quiet strip with both quotas. Drag to the top or sides; click for details." Style="{StaticResource Caption}"/>
               </StackPanel></Border>
+              <TextBlock Text="Providers" Style="{StaticResource SectionTitle}"/>
+              <Border Style="{StaticResource Card}" Margin="0,8,0,0"><StackPanel>
+                <CheckBox x:Name="MonitorAg" Content="Monitor Antigravity usage" Margin="0,0,0,0"/>
+                <TextBlock Text="Adds Antigravity to the details panel, tray and alerts." Style="{StaticResource Caption}"/>
+                <TextBlock Text="Circle, edge bar and tray show" Margin="0,16,0,0"/>
+                <ComboBox x:Name="ProviderChoice" SelectedIndex="0" Margin="0,8,0,0" AutomationProperties.Name="Provider shown by compact displays"><ComboBoxItem Content="Codex"/><ComboBoxItem Content="Gemini"/><ComboBoxItem Content="Claude &amp; GPT"/></ComboBox>
+              </StackPanel></Border>
               <TextBlock Text="Launch and visibility" Style="{StaticResource SectionTitle}"/>
               <Border Style="{StaticResource Card}" Margin="0,8,0,0"><StackPanel>
-                <CheckBox x:Name="Startup" Content="Automatically launch with Codex" Click="ChangeStartup" Margin="0,0,0,0"/>
+                <CheckBox x:Name="Startup" Content="Automatically launch with Codex or Antigravity" Click="ChangeStartup" Margin="0,0,0,0"/>
                 <TextBlock Text="Starts a quiet watcher at Windows sign-in." Style="{StaticResource Caption}"/>
-                <CheckBox x:Name="OnlyRunning" Content="Show only while Codex is running" Margin="0,16,0,0"/>
+                <CheckBox x:Name="OnlyRunning" Content="Show only while Codex or Antigravity is running" Margin="0,16,0,0"/>
                 <TextBlock Text="The tray icon remains available." Style="{StaticResource Caption}"/>
               </StackPanel></Border>
             </StackPanel>
@@ -115,6 +122,20 @@
                 <TextBox x:Name="Executable" Margin="0,12,0,0" AutomationProperties.Name="Codex executable path"/>
                 <Button Content="Browse…" Click="Browse" HorizontalAlignment="Left" Margin="0,8,0,0"/>
                 <TextBlock Text="Uses your existing sign-in. No API key required." Style="{StaticResource Caption}" Margin="0,12,0,0"/>
+              </StackPanel></Border>
+              <TextBlock Text="Antigravity" Style="{StaticResource SectionTitle}"/>
+              <Border Style="{StaticResource Card}" Margin="0,8,0,0"><StackPanel>
+                <TextBlock x:Name="AgConnection" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                <TextBlock Text="The running Antigravity app is read first. Sign in with Google to keep reading quota while Antigravity is closed." Style="{StaticResource Caption}"/>
+                <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
+                  <Button x:Name="AgSignInButton" Content="Sign in with Google" Click="SignInAntigravity"/>
+                  <Button x:Name="AgSignOutButton" Content="Sign out" Click="SignOutAntigravity" Margin="8,0,0,0"/>
+                </StackPanel>
+                <TextBlock x:Name="AgNotice" Style="{StaticResource Caption}" Margin="0,8,0,0"/>
+                <TextBlock Text="Custom OAuth client (optional)" Margin="0,16,0,0" FontWeight="SemiBold"/>
+                <TextBox x:Name="AgClientId" Margin="0,8,0,0" AutomationProperties.Name="Custom OAuth client ID"/>
+                <PasswordBox x:Name="AgClientSecret" Margin="0,8,0,0" AutomationProperties.Name="Custom OAuth client secret"/>
+                <TextBlock Text="Only needed if Google rejects the default client. Used when you sign in, then stored encrypted for your Windows account. Never written to settings." Style="{StaticResource Caption}"/>
               </StackPanel></Border>
             </StackPanel>
           </TabItem>

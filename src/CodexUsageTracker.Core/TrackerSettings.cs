@@ -20,6 +20,10 @@ public sealed class TrackerSettings
     public int CircleTransparency { get; set; } = 10;
     public int EdgeTransparency { get; set; } = 75;
     public string CodexExecutable { get; set; } = "";
+    public string AntigravityExecutable { get; set; } = "";
+    public string ActiveProvider { get; set; } = "Codex";
+    public string AntigravityPool { get; set; } = "Auto";
+    public bool MonitorAntigravity { get; set; } = true;
     public double? Left { get; set; }
     public double? Top { get; set; }
     public TrackerSettings Copy() => (TrackerSettings)MemberwiseClone();
@@ -42,6 +46,9 @@ public sealed class TrackerSettings
             if (settings.Theme is not ("System" or "Light" or "Dark")) settings.Theme = "System";
             if (settings.Edge is not ("Top" or "Left" or "Right")) settings.Edge = "Top";
             if (settings.TrayQuota is not ("5-hour" or "Weekly")) settings.TrayQuota = "5-hour";
+            if (settings.ActiveProvider == "Antigravity") settings.ActiveProvider = "Gemini";
+            if (settings.ActiveProvider is not ("Codex" or "Gemini" or "ClaudeGpt")) settings.ActiveProvider = "Codex";
+            if (settings.AntigravityPool is not ("Auto" or "Gemini" or "ClaudeGpt")) settings.AntigravityPool = "Auto";
             settings.EdgeOffset = double.IsFinite(settings.EdgeOffset) ? Math.Clamp(settings.EdgeOffset, 0, 1) : 0.5;
             if (candidate != path) notice = "Preferences recovered from the last saved backup.";
             return settings;

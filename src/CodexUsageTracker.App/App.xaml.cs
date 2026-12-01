@@ -26,12 +26,15 @@ public partial class App : Application
             };
         }
         var watchMode = e.Args.Contains("--watch-codex");
-        instance = new Mutex(true, watchMode ? @"Local\CodexUsageTracker.Watcher" : @"Local\CodexUsageTracker", out var created);
-        if (!created) { Shutdown(); return; }
+        var preview = e.Args.Length >= 2 && e.Args[0] == "--render-preview";
+        if (!preview)
+        {
+            instance = new Mutex(true, watchMode ? @"Local\CodexUsageTracker.Watcher" : @"Local\CodexUsageTracker", out var created);
+            if (!created) { Shutdown(); return; }
+        }
         if (watchMode) { watcher = new CodexStartupWatcher(); return; }
         try
         {
-            var preview = e.Args.Length >= 2 && e.Args[0] == "--render-preview";
             controller = new TrackerController(preview ? Path.Combine(Path.GetFullPath(e.Args[1]), "preview-data") : null);
             if (e.Args.Length == 2 && e.Args[0] == "--settings-report")
                 File.WriteAllText(e.Args[1], System.Text.Json.JsonSerializer.Serialize(controller.Settings));

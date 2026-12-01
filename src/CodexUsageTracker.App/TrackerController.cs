@@ -1,4 +1,4 @@
-using System.Diagnostics;
+﻿using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Windows.Threading;
 using Microsoft.Win32;
@@ -14,9 +14,21 @@ public sealed class TrackerController : IDisposable
     private readonly AppServerSource server = new();
     private readonly AlertPolicy alerts = new();
     private readonly ResetRefreshSchedule resetRefresh = new();
+    private readonly ResetRefreshSchedule agResetGemini = new(), agResetClaude = new();
+    private readonly AntigravityCliSource agCli = new();
+    private readonly LocalAntigravitySource localAntigravity = new();
+    private readonly DpapiTokenStore tokenStore;
+    private readonly AntigravityOAuthClient oauth;
+    private readonly AntigravityCloudSource cloudAntigravity;
+    private DateTimeOffset lastAgAttempt = DateTimeOffset.MinValue, lastAgProcessCheck = DateTimeOffset.MinValue;
+    private bool lastCodexRunning, lastAgRunning;
     private string lastTrayState = "";
     private readonly Forms.ToolStripMenuItem trayQuota;
     private readonly Forms.ToolStripMenuItem trayWeek;
+    private readonly Forms.ToolStripMenuItem trayAgGemini;
+    private readonly Forms.ToolStripMenuItem trayAgClaude;
+    private readonly Forms.ToolStripMenuItem trayProvider;
+    private readonly Forms.ToolStripItem[] trayAgItems;
     private readonly Forms.ToolStripMenuItem trayFloating;
     private readonly Forms.ToolStripMenuItem trayEdge;
     private readonly Forms.NotifyIcon tray;
@@ -39,8 +51,13 @@ public sealed class TrackerController : IDisposable
     {
         dataDirectory ??= Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "CodexUsageTracker");
         settingsPath = Path.Combine(dataDirectory, "settings.json");
+        tokenStore = new DpapiTokenStore(dataDirectory);
+        oauth = new AntigravityOAuthClient(tokenStore);
+        cloudAntigravity = new AntigravityCloudSource(oauth, tokenStore);
         Settings = TrackerSettings.Load(settingsPath, out var preferencesNotice); PreferencesNotice = preferencesNotice; App.ApplyTheme(Settings.Theme, Settings);
         ViewModel.Settings = Settings;
+        ViewModel.AntigravitySignedIn = tokenStore.Exists;
+        ViewModel.AntigravityEmail = tokenStore.Load()?.Email ?? "";
         widgetWindow = new(() => new WidgetWindow(this));
         edgeWindow = new(() => new EdgeBarWindow(this));
         // Prepare the panel before the first click; only optional displays are deferred.
@@ -53,10 +70,16 @@ public sealed class TrackerController : IDisposable
             MinimumSize = new Drawing.Size(260, 0)
         };
         menu.Items.Add(new Forms.ToolStripMenuItem("Quota remaining") { Enabled = false });
-        trayQuota = new Forms.ToolStripMenuItem("5-hour", null, (_, _) => ShowDetails());
-        trayWeek = new Forms.ToolStripMenuItem("Weekly", null, (_, _) => ShowDetails());
+        trayQuota = new Forms.ToolStripMenuItem("Codex 5-hour", null, (_, _) => ShowDetails());
+        trayWeek = new Forms.ToolStripMenuItem("Codex weekly", null, (_, _) => ShowDetails());
         menu.Items.Add(trayQuota); menu.Items.Add(trayWeek);
+        trayAgGemini = new Forms.ToolStripMenuItem("Antigravity · Gemini", null, (_, _) => ShowDetails());
+        trayAgClaude = new Forms.ToolStripMenuItem("Antigravity · Claude && GPT", null, (_, _) => ShowDetails());
+        menu.Items.Add(trayAgGemini); menu.Items.Add(trayAgClaude);
+        trayAgItems = new Forms.ToolStripItem[] { trayAgGemini, trayAgClaude };
         menu.Items.Add(new Forms.ToolStripSeparator());
+        trayProvider = new Forms.ToolStripMenuItem("Compact display: Auto", null, (_, _) => CycleProvider());
+        menu.Items.Add(trayProvider);
         menu.Items.Add("Open usage details", null, (_, _) => ShowDetails());
         menu.Items.Add("Refresh now", null, async (_, _) => await RefreshAsync());
         menu.Items.Add("Settings", null, (_, _) => ShowSettings());
@@ -90,9 +113,16 @@ public sealed class TrackerController : IDisposable
     private async void OnTick(object? sender, EventArgs e)
     {
         if (disposed) return;
+        var utcNow = DateTimeOffset.UtcNow;
         // The short-lived quota reader is not allowed to keep the widget visible by itself.
-        if (!ViewModel.Busy) ViewModel.CodexRunning = CodexLocator.IsRunning();
-        var running = ViewModel.CodexRunning;
+        if (!ViewModel.Busy)
+        {
+            ViewModel.CodexRunning = CodexLocator.IsRunning();
+            // Process enumeration is cheap but not free: check Antigravity every few seconds.
+            if (!Settings.MonitorAntigravity) ViewModel.AntigravityRunning = false;
+            else if (utcNow - lastAgProcessCheck >= TimeSpan.FromSeconds(3)) { lastAgProcessCheck = utcNow; ViewModel.AntigravityRunning = AntigravityLocator.IsRunning(); }
+        }
+        var running = ViewModel.AnyRunning;
         if (Settings.FloatingWidget && (!Settings.OnlyWhileCodexRunning || running))
         { if (!widget.IsVisible) widget.Show(); }
         else if (widgetWindow.IsValueCreated) widget.Hide();
@@ -100,62 +130,177 @@ public sealed class TrackerController : IDisposable
         { if (!edgeBar.IsVisible) { edgeBar.Place(); edgeBar.Show(); edgeBar.Place(); } }
         else if (edgeWindow.IsValueCreated) edgeBar.Hide();
         if (Settings.OnlyWhileCodexRunning && !running && lastRunning) details.Hide();
-        var justStarted = running && !lastRunning; lastRunning = running;
-        var displayState = $"{ViewModel.FiveReset}|{ViewModel.WeekReset}|{ViewModel.LastUpdated}|{ViewModel.Status}|{running}";
+        lastRunning = running;
+        var codexJustStarted = ViewModel.CodexRunning && !lastCodexRunning; lastCodexRunning = ViewModel.CodexRunning;
+        var agJustStarted = ViewModel.AntigravityRunning && !lastAgRunning; lastAgRunning = ViewModel.AntigravityRunning;
+        var displayState = ViewModel.DetailsState;
         if (displayState != lastDisplayState) { lastDisplayState = displayState; ViewModel.Notify(); }
         UpdateTray();
         if (ViewModel.Busy) return;
         var now = DateTimeOffset.UtcNow;
-        var resetDue = resetRefresh.ShouldRefresh(ViewModel.Snapshot, now);
-        if (resetDue || (running && (justStarted || now - lastAttempt > TimeSpan.FromSeconds(60)))) await RefreshAsync();
+        var codexWant = resetRefresh.ShouldRefresh(ViewModel.Snapshot, now)
+            || (ViewModel.CodexRunning && (codexJustStarted || now - lastAttempt > TimeSpan.FromSeconds(60)));
+        var agWant = false;
+        if (Settings.MonitorAntigravity)
+        {
+            var gemini = ViewModel.AgSnapshot.Pool(AntigravityPools.Gemini); var claude = ViewModel.AgSnapshot.Pool(AntigravityPools.ClaudeGpt);
+            var agReset = (gemini is not null && agResetGemini.ShouldRefresh(new UsageSnapshot(ViewModel.AgSnapshot.ObservedAt, ViewModel.AgSnapshot.Source, gemini.FiveHour, gemini.Weekly), now))
+                | (claude is not null && agResetClaude.ShouldRefresh(new UsageSnapshot(ViewModel.AgSnapshot.ObservedAt, ViewModel.AgSnapshot.Source, claude.FiveHour, claude.Weekly), now));
+            // Signed-in Google access lets the tracker read quota while Antigravity is closed, but only
+            // when the user is actually looking at Antigravity (pinned display or open panel).
+            var offline = ViewModel.AntigravitySignedIn && (Settings.ActiveProvider is "Gemini" or "ClaudeGpt" || details.IsVisible);
+            agWant = agReset || ((ViewModel.AntigravityRunning || offline) && (agJustStarted || now - lastAgAttempt > TimeSpan.FromSeconds(60)));
+        }
+        if (codexWant || agWant) await RefreshAsync(codexWant, agWant);
     }
 
-    public async Task RefreshAsync()
+    public Task RefreshAsync() => RefreshAsync(true, Settings.MonitorAntigravity);
+
+    public async Task RefreshAsync(bool refreshCodex, bool refreshAntigravity)
     {
         if (ViewModel.Busy || disposed) return;
-        ViewModel.Busy = true; ViewModel.Notify(); lastAttempt = DateTimeOffset.UtcNow;
+        ViewModel.Busy = true; ViewModel.Notify();
+        if (refreshCodex) lastAttempt = DateTimeOffset.UtcNow;
+        if (refreshAntigravity) lastAgAttempt = DateTimeOffset.UtcNow;
         try
         {
-            var settingsExecutable = Settings.CodexExecutable;
-            var result = await Task.Run(async () =>
-            {
-                UsageSnapshot? snapshot = null;
-                var reason = "Codex executable not found. Select codex.exe in Settings.";
-                try
-                {
-                    var executable = CodexLocator.Find(settingsExecutable);
-                    if (executable is not null)
-                    {
-                        snapshot = await server.ReadAsync(executable, lifetime.Token);
-                        reason = snapshot.HasData ? "" : "Codex returned no supported five-hour or weekly quota.";
-                    }
-                }
-                catch (OperationCanceledException) when (!lifetime.IsCancellationRequested) { reason = "Codex quota request timed out."; }
-                catch (Exception e) when (e is IOException or System.ComponentModel.Win32Exception or System.Text.Json.JsonException or InvalidOperationException or UnauthorizedAccessException)
-                { reason = "App-server unavailable. Check Codex sign-in and executable in Settings."; }
-                if (snapshot?.HasData == true) return (snapshot, detail: "Codex app-server · current quota reading");
-                var codexHome = Environment.GetEnvironmentVariable("CODEX_HOME") ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".codex");
-                try { snapshot = new LocalCodexSource().Read(codexHome, lifetime.Token); }
-                catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
-                return (snapshot ?? UsageSnapshot.Unavailable(DateTimeOffset.UtcNow), detail: snapshot is not null ? $"Local fallback · cached quota. {reason}" : $"N/A · {reason}");
-            }, lifetime.Token);
+            var codexTask = refreshCodex ? ReadCodexAsync(Settings.CodexExecutable) : Task.FromResult<(UsageSnapshot, string)?>(null);
+            var agTask = refreshAntigravity ? ReadAntigravityAsync() : Task.FromResult<(AntigravitySnapshot?, string, bool, string)?>(null);
+            await Task.WhenAll(codexTask, agTask);
             if (disposed) return;
-            ViewModel.Snapshot = result.Item1; ViewModel.SourceDetail = result.detail;
+            if (codexTask.Result is { } codex)
+            {
+                ViewModel.Snapshot = codex.Item1; ViewModel.SourceDetail = codex.Item2;
+                foreach (var message in alerts.Evaluate(codex.Item1, Settings, DateTimeOffset.UtcNow))
+                    tray.ShowBalloonTip(7000, "Codex quota running low", message, Forms.ToolTipIcon.Warning);
+            }
+            if (agTask.Result is { } ag)
+            {
+                // A failed read keeps the previous reading (it will show as stale) instead of replacing it with N/A.
+                if (ag.Item1 is { } snapshot) ViewModel.AgSnapshot = snapshot;
+                ViewModel.AntigravitySourceDetail = ag.Item2; ViewModel.AntigravitySignedIn = ag.Item3; ViewModel.AntigravityEmail = ag.Item4;
+                foreach (var message in alerts.EvaluateAntigravity(ViewModel.AgSnapshot, Settings, DateTimeOffset.UtcNow))
+                    tray.ShowBalloonTip(7000, "Antigravity quota running low", message, Forms.ToolTipIcon.Warning);
+            }
             ViewModel.Notify();
-            foreach (var message in alerts.Evaluate(result.Item1, Settings, DateTimeOffset.UtcNow))
-                tray.ShowBalloonTip(7000, "Codex quota running low", message, Forms.ToolTipIcon.Warning);
             UpdateTray();
         }
         catch (OperationCanceledException) when (lifetime.IsCancellationRequested) { }
         finally { ViewModel.Busy = false; ViewModel.Notify(); }
     }
 
+    private Task<(UsageSnapshot, string)?> ReadCodexAsync(string settingsExecutable) => Task.Run<(UsageSnapshot, string)?>(async () =>
+    {
+        UsageSnapshot? snapshot = null;
+        var reason = "Codex executable not found. Select codex.exe in Settings.";
+        try
+        {
+            var executable = CodexLocator.Find(settingsExecutable);
+            if (executable is not null)
+            {
+                snapshot = await server.ReadAsync(executable, lifetime.Token);
+                reason = snapshot.HasData ? "" : "Codex returned no supported five-hour or weekly quota.";
+            }
+        }
+        catch (OperationCanceledException) when (!lifetime.IsCancellationRequested) { reason = "Codex quota request timed out."; }
+        catch (Exception e) when (e is IOException or System.ComponentModel.Win32Exception or System.Text.Json.JsonException or InvalidOperationException or UnauthorizedAccessException)
+        { reason = "App-server unavailable. Check Codex sign-in and executable in Settings."; }
+        if (snapshot?.HasData == true) return (snapshot, "Codex app-server · current quota reading");
+        var codexHome = Environment.GetEnvironmentVariable("CODEX_HOME") ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".codex");
+        try { snapshot = new LocalCodexSource().Read(codexHome, lifetime.Token); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+        return (snapshot ?? UsageSnapshot.Unavailable(DateTimeOffset.UtcNow), snapshot is not null ? $"Local fallback · cached quota. {reason}" : $"N/A · {reason}");
+    }, lifetime.Token);
+
+    // Official Antigravity CLI (`agy -p /usage --output-format json`) first (same pattern as Codex),
+    // then local Antigravity server, then Google OAuth fallback.
+    private Task<(AntigravitySnapshot?, string, bool, string)?> ReadAntigravityAsync() => Task.Run<(AntigravitySnapshot?, string, bool, string)?>(async () =>
+    {
+        var tokens = tokenStore.Load();
+        var signedIn = tokens is not null; var email = tokens?.Email ?? "";
+        var agExecutable = Settings.AntigravityExecutable;
+        var cliDiag = "";
+        try
+        {
+            var cliPath = AntigravityLocator.FindCli(agExecutable);
+            if (cliPath is not null)
+            {
+                var cliSnap = await agCli.ReadAsync(cliPath, lifetime.Token);
+                if (cliSnap.HasData) return (cliSnap with { AccountEmail = cliSnap.AccountEmail ?? (email.Length > 0 ? email : null) }, "Antigravity CLI · current quota reading", signedIn, email);
+                cliDiag = "agy CLI returned no quota (run `agy` once to sign in)";
+            }
+            else cliDiag = "agy CLI not installed";
+        }
+        catch (OperationCanceledException) when (!lifetime.IsCancellationRequested) { cliDiag = "agy CLI timed out"; }
+        catch (Exception e) when (e is IOException or System.ComponentModel.Win32Exception or System.Text.Json.JsonException or InvalidOperationException or UnauthorizedAccessException)
+        { cliDiag = "agy CLI error"; }
+
+        var localDiag = "";
+        try
+        {
+            var (local, diag) = await localAntigravity.ReadAsync(lifetime.Token);
+            localDiag = diag;
+            if (local is not null) return (local with { AccountEmail = local.AccountEmail ?? (email.Length > 0 ? email : null) }, "Antigravity local · running app", signedIn, email);
+        }
+        catch (OperationCanceledException) when (!lifetime.IsCancellationRequested) { }
+        string reason;
+        if (tokens is not null)
+        {
+            try
+            {
+                var cloud = await cloudAntigravity.ReadAsync(tokens, lifetime.Token);
+                if (cloud.HasData) return (cloud, "Antigravity cloud · Google sign-in", true, email);
+                reason = $"Google returned no quota; {cliDiag}.";
+            }
+            catch (AntigravityOAuthException error) { reason = error.Message; }
+            catch (Exception error) when (error is System.Net.Http.HttpRequestException or TaskCanceledException or IOException or System.Text.Json.JsonException)
+            { reason = "Could not reach Google. Check your connection."; }
+        }
+        else reason = $"Install agy CLI (`irm https://antigravity.google/cli/install.ps1 | iex`) and sign in once ({cliDiag}; {localDiag}).";
+        return ((AntigravitySnapshot?)null, "N/A · " + reason, signedIn, email);
+    }, lifetime.Token);
+
+    public async Task<string> SignInAntigravityAsync(string? customClientId, string? customClientSecret)
+    {
+        try
+        {
+            var tokens = await oauth.SignInInteractiveAsync(customClientId, customClientSecret, lifetime.Token);
+            ViewModel.AntigravitySignedIn = true; ViewModel.AntigravityEmail = tokens.Email;
+            ViewModel.Notify();
+            await RefreshAsync(false, true);
+            return tokens.Email.Length > 0 ? "Signed in as " + tokens.Email : "Signed in with Google.";
+        }
+        catch (AntigravityOAuthException error) { return error.Message; }
+        catch (Exception error) when (error is System.Net.Http.HttpRequestException or IOException or System.ComponentModel.Win32Exception or OperationCanceledException or System.Security.Cryptography.CryptographicException)
+        { return "Sign-in could not finish: " + error.Message; }
+    }
+    public void SignOutAntigravity()
+    {
+        tokenStore.Delete();
+        ViewModel.AntigravitySignedIn = false; ViewModel.AntigravityEmail = "";
+        if (ViewModel.AgSnapshot.Source == "Antigravity cloud") ViewModel.AgSnapshot = AntigravitySnapshot.Unavailable(DateTimeOffset.UtcNow);
+        ViewModel.Notify(); UpdateTray();
+    }
+    public bool AntigravitySignedIn => ViewModel.AntigravitySignedIn;
+    public string AntigravityEmail => ViewModel.AntigravityEmail;
+
+    public void SetActiveProvider(string provider)
+    {
+        if (provider is not ("Codex" or "Gemini" or "ClaudeGpt")) return;
+        var candidate = Settings.Copy(); candidate.ActiveProvider = provider;
+        TrySaveSettings(candidate, out _);
+    }
+    public void CycleProvider() => SetActiveProvider(Settings.ActiveProvider switch { "Codex" => "Gemini", "Gemini" => "ClaudeGpt", _ => "Codex" });
+
     private void UpdateTray()
     {
-        var state = $"{ViewModel.FiveValue}|{ViewModel.WeekValue}|{ViewModel.OverallStatus}|{ViewModel.Status}|{Settings.Theme}|{App.IsDarkTheme(Settings.Theme)}|{Settings.TrayPercentage}|{Settings.TrayQuota}|{ViewModel.FiveStatus}|{ViewModel.WeekStatus}";
+        var state = $"{ViewModel.FiveValue}|{ViewModel.WeekValue}|{ViewModel.OverallStatus}|{ViewModel.Status}|{Settings.Theme}|{App.IsDarkTheme(Settings.Theme)}|{Settings.TrayPercentage}|{Settings.TrayQuota}|{ViewModel.FiveStatus}|{ViewModel.WeekStatus}|{ViewModel.ResolvedProvider}|{Settings.MonitorAntigravity}|{ViewModel.CodexFive.Remaining}{ViewModel.CodexWeek.Remaining}|{ViewModel.AgGeminiFive.Remaining}{ViewModel.AgGeminiWeek.Remaining}{ViewModel.AgClaudeFive.Remaining}{ViewModel.AgClaudeWeek.Remaining}";
         if (state == lastTrayState) return;
         lastTrayState = state;
-        tray.Text = $"Codex · 5h {ViewModel.FiveRemaining} · week {ViewModel.WeekRemaining} · {ViewModel.Status}";
+        var tip = Settings.MonitorAntigravity
+            ? $"CX {ViewModel.CodexFive.Remaining}/{ViewModel.CodexWeek.Remaining} · AG {PoolPair()} · {ViewModel.Status}"
+            : $"Codex · 5h {ViewModel.FiveRemaining} · week {ViewModel.WeekRemaining} · {ViewModel.Status}";
+        tray.Text = tip.Length > 63 ? tip[..63] : tip;
         using var bitmap = new Drawing.Bitmap(32, 32);
         using var graphics = Drawing.Graphics.FromImage(bitmap);
         graphics.SmoothingMode = Drawing.Drawing2D.SmoothingMode.AntiAlias;
@@ -165,7 +310,7 @@ public sealed class TrackerController : IDisposable
         var color = ((SolidColorBrush)ViewModel.OverallBrush).Color;
         using var ring = new Drawing.Pen(Drawing.Color.FromArgb(color.R, color.G, color.B), 4);
         graphics.DrawEllipse(background, 3, 3, 26, 26);
-        var values = new[] { ViewModel.Snapshot.FiveHour, ViewModel.Snapshot.Weekly }.Where(window => window is not null && !window.HasExpired(DateTimeOffset.UtcNow)).Select(window => window!.RemainingPercent).ToArray();
+        var values = new[] { ViewModel.Compact.FiveHour, ViewModel.Compact.Weekly }.Where(window => window is not null && !window.HasExpired(DateTimeOffset.UtcNow)).Select(window => window!.RemainingPercent).ToArray();
         var remaining = values.Length > 0 ? values.Min() : 0;
         if (ViewModel.OverallStatus == QuotaStatus.Exhausted) graphics.DrawEllipse(ring, 3, 3, 26, 26);
         else if (remaining > 0) graphics.DrawArc(ring, 3, 3, 26, 26, -90, (float)(remaining * 3.6));
@@ -184,10 +329,21 @@ public sealed class TrackerController : IDisposable
         DestroyIcon(handle);
         tray.Icon = next; ownedIcon?.Dispose(); ownedIcon = next;
     }
+    private string PoolPair()
+    {
+        var compact = ViewModel.AgSnapshot.ToUsageSnapshot(Settings.AntigravityPool, DateTimeOffset.UtcNow);
+        string Pct(QuotaWindow? window) => window is not null && !window.HasExpired(DateTimeOffset.UtcNow) ? $"{window.RemainingPercent:0}%" : "N/A";
+        return $"{Pct(compact.FiveHour)}/{Pct(compact.Weekly)}";
+    }
     private void UpdateTrayMenu()
     {
-        trayQuota.ShortcutKeyDisplayString = ViewModel.FiveRemaining;
-        trayWeek.ShortcutKeyDisplayString = ViewModel.WeekRemaining;
+        trayQuota.ShortcutKeyDisplayString = ViewModel.CodexFive.Remaining;
+        trayWeek.ShortcutKeyDisplayString = ViewModel.CodexWeek.Remaining;
+        trayAgGemini.ShortcutKeyDisplayString = $"{ViewModel.AgGeminiFive.Remaining} · {ViewModel.AgGeminiWeek.Remaining}";
+        trayAgClaude.ShortcutKeyDisplayString = $"{ViewModel.AgClaudeFive.Remaining} · {ViewModel.AgClaudeWeek.Remaining}";
+        foreach (var item in trayAgItems) item.Visible = Settings.MonitorAntigravity;
+        trayProvider.Visible = Settings.MonitorAntigravity;
+        trayProvider.Text = "Compact display: " + (Settings.ActiveProvider == "ClaudeGpt" ? "Claude && GPT" : Settings.ActiveProvider);
         trayFloating.Text = Settings.FloatingWidget ? "Hide floating circle" : "Show floating circle";
         trayEdge.Text = Settings.EdgeBar ? "Hide slim edge bar" : "Show slim edge bar";
         if (tray.ContextMenuStrip is { } menu)
@@ -262,6 +418,12 @@ public sealed class TrackerController : IDisposable
         Settings.OnlyWhileCodexRunning = false;
         var now = DateTimeOffset.UtcNow;
         ViewModel.Snapshot = new(now, "Preview · synthetic data", new(27, 300, now.AddHours(3)), new(58, 10080, now.AddDays(3)));
+        ViewModel.AgSnapshot = new(now, "Preview · synthetic data", new[]
+        {
+            new AntigravityPoolSnapshot(AntigravityPools.Gemini, "Gemini Models", new(20, 300, now.AddHours(2)), new(35, 10080, now.AddDays(4))),
+            new AntigravityPoolSnapshot(AntigravityPools.ClaudeGpt, "Claude & GPT", new(55, 300, now.AddHours(3)), new(28, 10080, now.AddDays(5)))
+        }, "you@example.com", "Pro");
+        ViewModel.AntigravitySourceDetail = "PREVIEW · synthetic quota for layout verification";
         ViewModel.SourceDetail = "PREVIEW · synthetic quota for layout verification";
         ViewModel.Notify(); widget.Show(); ShowDetails();
         Application.Current.Dispatcher.InvokeAsync(() =>
@@ -275,6 +437,8 @@ public sealed class TrackerController : IDisposable
                 using var file = File.Create(Path.Combine(directory, name + ".png")); encoder.Save(file);
             }
             Capture("widget", widget, 4); Capture("details", details);
+            if (((ScrollViewer)details.FindName("UsageScroll")).ScrollableHeight > 1 && details.Height < 700)
+                throw new InvalidOperationException("Details panel should fit without a scrollbar.");
             PreviewScene.Save(Path.Combine(directory, "widget-context.png"), widget, false);
             PreviewScene.Save(Path.Combine(directory, "details-context.png"), details, true);
             foreach (var edge in new[] { "Top", "Left", "Right" }) { Settings.Edge = edge; edgeBar.Place(); edgeBar.Show(); edgeBar.Place(); Capture("edge-" + edge, edgeBar, 4); }
@@ -332,11 +496,18 @@ public sealed class TrackerController : IDisposable
             ViewModel.Snapshot = fresh with { ObservedAt = now.AddMinutes(-5), FiveHour = new(27, 300, now.AddHours(2)) };
             ViewModel.Notify(); Capture("widget-stale", widget);
             ViewModel.Snapshot = fresh; ViewModel.Notify();
+            Settings.ActiveProvider = "Gemini"; ViewModel.Notify();
+            Capture("widget-antigravity", widget);
+            Settings.Edge = "Top"; edgeBar.Place(); edgeBar.Show(); edgeBar.Place(); Capture("edge-Top-antigravity", edgeBar, 4); edgeBar.Hide();
+            Capture("details-antigravity", details);
+            Settings.ActiveProvider = "Codex"; ViewModel.Notify();
             if (tray.ContextMenuStrip is { } menu)
             {
                 // Exercise the widest quota string before capturing the actual native menu.
                 trayQuota.ShortcutKeyDisplayString = "100%";
                 trayWeek.ShortcutKeyDisplayString = "100%";
+                trayAgGemini.ShortcutKeyDisplayString = "100% · 100%";
+                trayAgClaude.ShortcutKeyDisplayString = "100% · 100%";
                 menu.CreateControl(); menu.Size = menu.GetPreferredSize(Drawing.Size.Empty);
                 menu.PerformLayout();
                 foreach (Forms.ToolStripItem item in menu.Items)
