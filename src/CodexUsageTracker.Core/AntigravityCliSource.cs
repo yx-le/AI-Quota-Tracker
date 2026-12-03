@@ -13,9 +13,14 @@ public sealed class AntigravityCliSource
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         timeout.CancelAfter(TimeSpan.FromSeconds(20));
         var token = timeout.Token;
+        // Give agy a hidden console (SW_HIDE) rather than CREATE_NO_WINDOW:
+        // with CREATE_NO_WINDOW, any console child spawned by agy has no console
+        // to inherit and Windows flashes a new visible terminal window every refresh.
         var start = new ProcessStartInfo(executable)
         {
-            UseShellExecute = false, CreateNoWindow = true,
+            UseShellExecute = false,
+            CreateNoWindow = false,
+            WindowStyle = ProcessWindowStyle.Hidden,
             RedirectStandardOutput = true, RedirectStandardError = true, RedirectStandardInput = true
         };
         foreach (var arg in new[] { "-p", "/usage", "--output-format", "json" }) start.ArgumentList.Add(arg);
