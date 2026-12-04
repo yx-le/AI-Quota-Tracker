@@ -1,4 +1,4 @@
-Add-Type -AssemblyName System.Drawing
+﻿Add-Type -AssemblyName System.Drawing
 $imageRoot = Join-Path $PSScriptRoot 'images'
 function Text($value, $x, $y, $size=18, $color='#D5DFE9', $bold=$false) {
     $style = if ($bold) { [Drawing.FontStyle]::Bold } else { [Drawing.FontStyle]::Regular }
@@ -52,10 +52,10 @@ RoundedBox 80 270 504 394 16 '#15212C'
 Picture 'widget-closeup.png' 116 332 188 188
 Picture 'widget-back-closeup.png' 360 332 188 188
 Text 'FRONT' 184 534 12 '#A8B7C7' $true
-Text 'BACK (FLIP)' 416 534 12 '#A8B7C7' $true
-Text '5-hour + weekly in center & dual rings' 138 578 17 '#79D8C0'
-Text 'Back: provider, reset timers & Details' 142 608 17 '#B0B9EB'
-Text 'Click to flip. Details pill or right-click for panel.' 80 698 18 '#D5DFE9'
+Text 'BACK (HOVER)' 412 534 12 '#A8B7C7' $true
+Text 'Model glyph + color-matched 5h / weekly' 130 578 17 '#79D8C0'
+Text 'Hover to flip · Scroll to switch models' 136 608 17 '#B0B9EB'
+Text 'Hover to flip. Scroll to switch. Click for panel.' 80 698 18 '#D5DFE9'
 RoundedBox 672 270 528 92 16 '#15212C'
 Text 'TOP EDGE' 696 305 12 '#A8B7C7' $true
 Picture 'edge-top.png' 860 288 264 56
@@ -65,7 +65,7 @@ Text 'SIDE EDGE' 812 420 12 '#A8B7C7' $true
 Text 'Numbers stay upright.' 812 454 20 '#F5F8FB'
 Text '28 DIPs wide in the app.' 812 492 17 '#79D8C0'
 Text 'Drag to snap and adapt.' 812 574 17 '#A8B7C7'
-Text 'Click either bar for details.' 672 698 18 '#D5DFE9'
+Text 'Scroll to switch models. Click for details.' 672 698 18 '#D5DFE9'
 Text 'Circle, edge bar, or both. System tray always available.' 50 788 21 '#F5F8FB' $true
 Text 'Actual app renders with synthetic quota. All previews enlarged to the same scale.' 50 832 14 '#93A7BA'
 EndImage 'display-guide.png'

@@ -25,11 +25,11 @@ Enable **Automatically launch with Codex or Antigravity** in Settings for hands-
 
 | Display | What it shows | Interaction |
 | --- | --- | --- |
-| **Circle widget** | Both `5h` and `W` remaining percentages in the center plus outer 5-hour and inner weekly rings | Left-click to flip like a coin and view the provider name, `5h`/`W` reset countdowns, and a `Details` pill. Click `Details` or right-click to open the attached panel. Drag to move with the open panel following. |
-| **Slim edge bar** | Both remaining percentages with teal and lavender indicators | Drag toward the top, left, or right edge to snap and adapt; attached panel follows when moved. Click for details. |
+| **Circle widget** | Minimal wordless model glyph plus color-matched 5-hour and weekly numbers inside slimmer dual rings | Hover to auto-flip like a coin (revealing the glyph + provider name, `5h`/`W` reset countdowns, and `Details`) and move away to flip back. Scroll while hovering to switch models. Click to toggle the attached panel; drag to move with the panel following. |
+| **Slim edge bar** | Minimal wordless model glyph plus both remaining percentages with teal and lavender indicators | Scroll while hovering to switch models. Drag toward the top, left, or right edge to snap and adapt; attached panel follows when moved. Click for details. |
 | **System tray** | Circular status icon and quick actions | Click for details; right-click for Codex, Gemini App & Antigravity quotas, switcher, refresh, Settings, or quit. |
 
-Use the **Codex / Gemini App / AG Gemini / Claude & GPT** selector (top-right of the details panel, tray menu, or **Settings → Display**) to choose which quota drives the circle widget, slim edge bar, and tray icon.
+Use the **Codex / Gemini App / AG Gemini / Claude & GPT** selector (scroll over either widget, or use the top-right pill in the details panel, tray menu, or **Settings → Display**) to choose which quota drives the circle widget, slim edge bar, and tray icon. Each model has a distinct wordless geometric glyph: hexagon = Codex, 4-point sparkle = Gemini App, delta = Antigravity · Gemini, 6-point starburst = Antigravity · Claude & GPT.
 
 Circle and edge bar have equal, independent controls. Enable either, both, or leave both off and use the tray. There is **no separate taskbar display**.
 
@@ -71,7 +71,7 @@ Warning thresholds are configurable. An exhausted quota keeps a visible warning 
 - **Refresh:** automatic checks about every 60 seconds while Codex or Antigravity runs; additional checks when a reset is due. Manual refresh is available in the panel and tray menu.
 - **Resource use:** disabled indicators are created only when needed, and unchanged UI does not rebind every second.
 - **Appearance:** Light, Dark, or System theme. Adjust transparency separately for the circle, edge bar, and panel. Positions and preferences are remembered.
-- **Navigation:** left-click the circle to flip between percentages and reset timers, click the back `Details` pill or right-click to toggle details, or click the edge bar/tray icon. Settings opens within the same attached panel; Escape returns from Settings, then closes the panel.
+- **Navigation:** hover over the circle to auto-flip between numbers and reset timers (move away to flip back), scroll while hovering either widget to cycle enabled models, or click any indicator to toggle details. Settings opens within the same attached panel; Escape returns from Settings, then closes the panel.
 - **Startup:** the watcher checks for Codex or Antigravity every two seconds. Quit stops the tracker for the current session; a later restart can launch it again. Disable automatic launch in Settings to stop the watcher.
 - **Portable updates:** keep the extracted files together. Disable automatic launch before moving the folder, then re-enable it from the new location.
 
@@ -88,7 +88,7 @@ Only preferences (plus the optional private Gemini WebView2 profile and DPAPI-pr
 
 ## Development
 
-The desktop app has **103 automated tests**, including Codex, Gemini App GraphQL, and Antigravity quota parsing, zero-epoch unused-bucket handling, pool selection, reset handling, preference recovery, DPAPI token storage, alert deduplication, and centered panel placement. Builds and visual checks run on Windows 11 x64. Windows 10 is targeted but has not been tested on a separate machine; physical multi-monitor testing is also limited.
+The desktop app has **104 automated tests**, including Codex, Gemini App GraphQL, and Antigravity quota parsing, zero-epoch unused-bucket handling, bidirectional provider cycling, pool selection, reset handling, preference recovery, DPAPI token storage, alert deduplication, and centered panel placement. Builds and visual checks run on Windows 11 x64. Windows 10 is targeted but has not been tested on a separate machine; physical multi-monitor testing is also limited.
 
 A background `codex.exe` or Antigravity process counts as running even when its main window is closed. Windows may suppress notification balloons. The tracker has no automatic updater.
 
