@@ -122,6 +122,14 @@ public sealed class AntigravityTests : IDisposable
         Assert.Equal(93.55, realAgy.Pool(AntigravityPools.Gemini)!.Weekly!.RemainingPercent, 1);
         Assert.Equal(0, realAgy.Pool(AntigravityPools.ClaudeGpt)!.FiveHour!.RemainingPercent, 1);
         Assert.Equal(19.51, realAgy.Pool(AntigravityPools.ClaudeGpt)!.Weekly!.RemainingPercent, 1);
+
+        var unusedEpoch = Parse("""
+        {"command":{"name":"usage","data":{"groups":[{"name":"Claude and GPT models","buckets":[{"id":"3p-5h","window":"5h","remaining_fraction":1,"reset_time":"1970-01-01T00:00:00Z"}]}]}}}
+        """, now, "Antigravity CLI");
+        var unusedFive = unusedEpoch.Pool(AntigravityPools.ClaudeGpt)!.FiveHour!;
+        Assert.Equal(100, unusedFive.RemainingPercent, 1);
+        Assert.Null(unusedFive.ResetsAt);
+        Assert.False(unusedFive.HasExpired(now));
     }
 
     [Theory]
@@ -201,6 +209,30 @@ public sealed class AntigravityTests : IDisposable
         Assert.Empty(policy.EvaluateAntigravity(snap with { ObservedAt = now.AddMinutes(-10) }, settings, now));
         Assert.Empty(policy.EvaluateAntigravity(snap with { Source = "N/A" }, settings, now));
         Assert.Empty(policy.EvaluateAntigravity(snap, new TrackerSettings { MonitorAntigravity = false }, now));
+    }
+
+    [Fact]
+    public void GeminiAppParserHandlesBatchedAntiXssiAndSigninErrors()
+    {
+        var now = DateTimeOffset.Parse("2026-12-04T00:00:00Z");
+        var raw = ")]}'\n" + """[{"data":{"viewer":{"rpcs":{"getUsageInfo":{"pools":[{"poolType":"GXU_FIVE_HOURLY","percentageUsed":0.25,"gxu":{"windowRefreshesAt":"2026-12-04T04:00:00Z"}},{"poolType":"GXU_WEEKLY","percentageUsed":0.60,"gxu":{"windowRefreshesAt":"2026-12-10T00:00:00Z"}}]}}}}} ]""";
+        var (snap, err) = GeminiAppQuotaParser.ParseText(raw, now);
+        Assert.Null(err);
+        Assert.True(snap.HasData);
+        Assert.Equal(75, snap.FiveHour!.RemainingPercent, 1);
+        Assert.Equal(40, snap.Weekly!.RemainingPercent, 1);
+
+        var (signedOut, signErr) = GeminiAppQuotaParser.ParseText("""[{"data":{"viewer":null}}]""", now);
+        Assert.False(signedOut.HasData);
+        Assert.Equal("signin", signErr);
+
+        var (html, htmlErr) = GeminiAppQuotaParser.ParseText("<!doctype html><html></html>", now);
+        Assert.False(html.HasData);
+        Assert.Equal("signin", htmlErr);
+
+        var (bad, badErr) = GeminiAppQuotaParser.ParseText("""{"data":{"viewer":{"rpcs":{"getUsageInfo":{"pools":[{"poolType":"GXU_FIVE_HOURLY","percentageUsed":1.5}]}}}}}""", now);
+        Assert.False(bad.HasData);
+        Assert.Equal("schema", badErr);
     }
 
     public void Dispose() { if (Directory.Exists(directory)) Directory.Delete(directory, true); }

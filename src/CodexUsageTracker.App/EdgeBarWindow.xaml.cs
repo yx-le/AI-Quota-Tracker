@@ -8,7 +8,7 @@ public partial class EdgeBarWindow : Window
     private readonly TrackerController controller;
     public EdgeBarWindow(TrackerController controller)
     {
-        InitializeComponent(); this.controller = controller; DataContext = controller.ViewModel;
+        InitializeComponent(); this.controller = controller; DataContext = controller.ViewModel; LocationChanged += (_, _) => controller.RepositionPanel();
     }
     public void Place()
     {

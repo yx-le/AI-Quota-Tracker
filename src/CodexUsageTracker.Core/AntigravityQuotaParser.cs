@@ -130,7 +130,7 @@ public static class AntigravityQuotaParser
         {
             try
             {
-                if (reset.ValueKind == JsonValueKind.String && DateTimeOffset.TryParse(reset.GetString(), System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.AssumeUniversal, out var parsed)) return parsed;
+                if (reset.ValueKind == JsonValueKind.String && DateTimeOffset.TryParse(reset.GetString(), System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.AssumeUniversal, out var parsed) && parsed.ToUnixTimeSeconds() > 0) return parsed;
                 if (reset.ValueKind == JsonValueKind.Number && reset.TryGetInt64(out var seconds) && seconds > 0) return DateTimeOffset.FromUnixTimeSeconds(seconds);
             }
             catch (ArgumentOutOfRangeException) { }

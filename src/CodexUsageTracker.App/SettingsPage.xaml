@@ -44,7 +44,7 @@
   </UserControl.Resources>
   <Grid>
     <Grid.RowDefinitions><RowDefinition Height="52"/><RowDefinition/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-    <Grid Background="Transparent" MouseLeftButtonDown="DragWindow">
+    <Grid Background="Transparent">
       <TextBlock Text="Settings" Margin="22,0,0,0" VerticalAlignment="Center" FontSize="16" FontWeight="SemiBold"/>
       <Button Content="← Back" Click="Cancel" AutomationProperties.Name="Back to usage" HorizontalAlignment="Right" Height="34" Margin="0,9,12,9" Background="Transparent"/>
     </Grid>
@@ -65,10 +65,11 @@
               </StackPanel></Border>
               <TextBlock Text="Providers" Style="{StaticResource SectionTitle}"/>
               <Border Style="{StaticResource Card}" Margin="0,8,0,0"><StackPanel>
+                <CheckBox x:Name="MonitorGeminiApp" Content="Monitor Gemini App usage" Margin="0,0,0,6"/>
                 <CheckBox x:Name="MonitorAg" Content="Monitor Antigravity usage" Margin="0,0,0,0"/>
-                <TextBlock Text="Adds Antigravity to the details panel, tray and alerts." Style="{StaticResource Caption}"/>
-                <TextBlock Text="Circle, edge bar and tray show" Margin="0,16,0,0"/>
-                <ComboBox x:Name="ProviderChoice" SelectedIndex="0" Margin="0,8,0,0" AutomationProperties.Name="Provider shown by compact displays"><ComboBoxItem Content="Codex"/><ComboBoxItem Content="Gemini"/><ComboBoxItem Content="Claude &amp; GPT"/></ComboBox>
+                <TextBlock Text="Adds Gemini App and Antigravity to the details panel, tray and alerts." Style="{StaticResource Caption}"/>
+                <TextBlock Text="Circle, edge bar and tray show" Margin="0,12,0,0"/>
+                <ComboBox x:Name="ProviderChoice" SelectedIndex="0" Margin="0,8,0,0" AutomationProperties.Name="Provider shown by compact displays"><ComboBoxItem Content="Codex"/><ComboBoxItem Content="Gemini App"/><ComboBoxItem Content="AG Gemini"/><ComboBoxItem Content="Claude &amp; GPT"/></ComboBox>
               </StackPanel></Border>
               <TextBlock Text="Launch and visibility" Style="{StaticResource SectionTitle}"/>
               <Border Style="{StaticResource Card}" Margin="0,8,0,0"><StackPanel>
@@ -122,6 +123,16 @@
                 <TextBox x:Name="Executable" Margin="0,12,0,0" AutomationProperties.Name="Codex executable path"/>
                 <Button Content="Browse…" Click="Browse" HorizontalAlignment="Left" Margin="0,8,0,0"/>
                 <TextBlock Text="Uses your existing sign-in. No API key required." Style="{StaticResource Caption}" Margin="0,12,0,0"/>
+              </StackPanel></Border>
+              <TextBlock Text="Gemini App" Style="{StaticResource SectionTitle}"/>
+              <Border Style="{StaticResource Card}" Margin="0,8,0,0"><StackPanel>
+                <TextBlock x:Name="GeminiConnection" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                <TextBlock Text="Uses an app-private Edge WebView2 session for gemini.google.com/usage. Cookies stay in the private profile." Style="{StaticResource Caption}"/>
+                <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
+                  <Button x:Name="GeminiSignInButton" Content="Sign in to Gemini App" Click="SignInGeminiApp"/>
+                  <Button x:Name="GeminiSignOutButton" Content="Sign out" Click="SignOutGeminiApp" Margin="8,0,0,0"/>
+                </StackPanel>
+                <TextBlock x:Name="GeminiNotice" Style="{StaticResource Caption}" Margin="0,8,0,0"/>
               </StackPanel></Border>
               <TextBlock Text="Antigravity" Style="{StaticResource SectionTitle}"/>
               <Border Style="{StaticResource Card}" Margin="0,8,0,0"><StackPanel>

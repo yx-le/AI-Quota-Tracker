@@ -18,8 +18,11 @@ public sealed class TrackerViewModel : INotifyPropertyChanged
 {
     // Codex reading (property name kept for existing callers and tests).
     public UsageSnapshot Snapshot { get; set; } = UsageSnapshot.Unavailable(DateTimeOffset.UtcNow);
+    public UsageSnapshot GeminiAppSnapshot { get; set; } = UsageSnapshot.Unavailable(DateTimeOffset.UtcNow);
     public AntigravitySnapshot AgSnapshot { get; set; } = AntigravitySnapshot.Unavailable(DateTimeOffset.UtcNow);
     public string SourceDetail { get; set; } = "Connecting to Codex…";
+    public string GeminiAppSourceDetail { get; set; } = "Not signed in · open Settings → Advanced to sign in to Gemini App.";
+    public bool GeminiAppSignedIn { get; set; }
     public string AntigravitySourceDetail { get; set; } = "Checking Antigravity…";
     public string AntigravityEmail { get; set; } = "";
     public bool AntigravitySignedIn { get; set; }
@@ -34,20 +37,21 @@ public sealed class TrackerViewModel : INotifyPropertyChanged
 
     // ----- Which provider the compact displays (circle, edge bar, tray) show -----
     public string ResolvedProvider =>
-        !Settings.MonitorAntigravity ? "Codex"
-        : Settings.ActiveProvider is "Gemini" or "ClaudeGpt" ? Settings.ActiveProvider
+        Settings.ActiveProvider == "GeminiApp" && Settings.MonitorGeminiApp ? "GeminiApp"
+        : Settings.ActiveProvider is "Gemini" or "ClaudeGpt" && Settings.MonitorAntigravity ? Settings.ActiveProvider
         : "Codex";
-    private bool CompactIsAntigravity => ResolvedProvider is "Gemini" or "ClaudeGpt";
     public UsageSnapshot Compact => ResolvedProvider switch
     {
+        "GeminiApp" => GeminiAppSnapshot,
         "Gemini" => AgSnapshot.ToUsageSnapshot("Gemini", Now),
         "ClaudeGpt" => AgSnapshot.ToUsageSnapshot("ClaudeGpt", Now),
         _ => Snapshot
     };
-    public string CompactProviderBadge => ResolvedProvider switch { "Gemini" => "GM", "ClaudeGpt" => "CL", _ => "CX" };
-    public string CompactProviderTooltip => ResolvedProvider switch { "Gemini" => "Antigravity · Gemini", "ClaudeGpt" => "Antigravity · Claude & GPT", _ => "Codex" };
-    public string CompactModeLabel => ResolvedProvider switch { "Gemini" => "Gemini", "ClaudeGpt" => "Claude & GPT", _ => "Codex" };
+    public string CompactProviderBadge => ResolvedProvider switch { "GeminiApp" => "GA", "Gemini" => "GM", "ClaudeGpt" => "CL", _ => "CX" };
+    public string CompactProviderTooltip => ResolvedProvider switch { "GeminiApp" => "Gemini App", "Gemini" => "Antigravity · Gemini", "ClaudeGpt" => "Antigravity · Claude & GPT", _ => "Codex" };
+    public string CompactModeLabel => ResolvedProvider switch { "GeminiApp" => "Gemini App", "Gemini" => "AG Gemini", "ClaudeGpt" => "Claude & GPT", _ => "Codex" };
     public string ActiveProviderChoice => ResolvedProvider;
+    public Visibility SwitcherVisibility => Settings.MonitorAntigravity || Settings.MonitorGeminiApp ? Visibility.Visible : Visibility.Collapsed;
 
     // ----- Compact displays -----
     public QuotaStatus FiveStatus => QuotaStatusPolicy.Evaluate(Compact.FiveHour, Compact.IsStale(Now), Settings, Now);
@@ -95,10 +99,20 @@ public sealed class TrackerViewModel : INotifyPropertyChanged
     public double WeekValue => Valid(Compact.Weekly) ? Compact.Weekly!.RemainingPercent : 0;
     public string FiveReset => Compact.FiveHour?.Countdown(Now) ?? "Reset time unavailable";
     public string WeekReset => Compact.Weekly?.Countdown(Now) ?? "Reset time unavailable";
+    public string FiveResetCompact => ShortCountdown(Compact.FiveHour);
+    public string WeekResetCompact => ShortCountdown(Compact.Weekly);
+    private string ShortCountdown(QuotaWindow? window)
+    {
+        if (window?.ResetsAt is not { } reset) return "—";
+        var delta = reset - Now;
+        if (delta <= TimeSpan.Zero) return "Reset";
+        if (delta.TotalMinutes < 1) return "<1m";
+        return delta.TotalDays >= 1 ? $"{(int)delta.TotalDays}d {delta.Hours}h" : $"{(int)delta.TotalHours}h {delta.Minutes}m";
+    }
     public string Status => StatusFor(Compact);
     private string StatusFor(UsageSnapshot snapshot) => !snapshot.HasData ? "N/A" : snapshot.Source.StartsWith("Preview", StringComparison.Ordinal) ? "DEMO"
         : snapshot.IsStale(Now) ? "STALE" : snapshot.FiveHour?.HasExpired(Now) == true || snapshot.Weekly?.HasExpired(Now) == true ? "RESET DUE"
-        : snapshot.Source is "Codex app-server" or "Antigravity CLI" or "Antigravity local" ? "LIVE" : snapshot.Source == "Antigravity cloud" ? "CLOUD" : "LOCAL";
+        : snapshot.Source is "Codex app-server" or "Gemini App" or "Antigravity CLI" or "Antigravity local" ? "LIVE" : snapshot.Source == "Antigravity cloud" ? "CLOUD" : "LOCAL";
     public string LastUpdated => LastUpdatedFor(Compact);
     private string LastUpdatedFor(UsageSnapshot snapshot) => !snapshot.HasData ? "No quota reading yet"
         : $"Last reading {snapshot.ObservedAt.ToLocalTime():ddd HH:mm:ss} · {(int)Math.Max(0, (Now - snapshot.ObservedAt).TotalMinutes)}m ago";
@@ -129,6 +143,14 @@ public sealed class TrackerViewModel : INotifyPropertyChanged
     public Brush CodexStatusBrush => StatusBrush((QuotaStatus)Math.Max((int)CodexFive.Status, (int)CodexWeek.Status), "AccentBrush");
     public string CodexWarningText => string.Join("\n", new[] { WarningFor("5-hour", CodexFive.Status, Snapshot.FiveHour), WarningFor("Weekly", CodexWeek.Status, Snapshot.Weekly) }.Where(value => value.Length > 0));
     public Visibility CodexWarningVisibility => CodexWarningText.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
+
+    // ----- Details panel: Gemini App -----
+    public Visibility GeminiAppVisibility => Settings.MonitorGeminiApp ? Visibility.Visible : Visibility.Collapsed;
+    public WindowView GeminiAppFive => View(GeminiAppSnapshot.FiveHour, GeminiAppSnapshot.IsStale(Now), "AccentBrush");
+    public WindowView GeminiAppWeek => View(GeminiAppSnapshot.Weekly, GeminiAppSnapshot.IsStale(Now), "WeekBrush");
+    public string GeminiAppStatus => !GeminiAppSnapshot.HasData ? (GeminiAppSignedIn ? "N/A" : "SIGN IN") : StatusFor(GeminiAppSnapshot);
+    public string GeminiAppLastUpdated => LastUpdatedFor(GeminiAppSnapshot);
+    public Brush GeminiAppStatusBrush => StatusBrush(GeminiAppSnapshot.HasData ? (QuotaStatus)Math.Max((int)GeminiAppFive.Status, (int)GeminiAppWeek.Status) : QuotaStatus.Unknown, "AccentBrush");
 
     // ----- Details panel: Antigravity -----
     public Visibility AntigravityVisibility => Settings.MonitorAntigravity ? Visibility.Visible : Visibility.Collapsed;
@@ -162,8 +184,8 @@ public sealed class TrackerViewModel : INotifyPropertyChanged
     public Visibility ClaudePoolVisibility => AgSnapshot.Pool(AntigravityPools.ClaudeGpt) is null && AgSnapshot.HasData ? Visibility.Collapsed : Visibility.Visible;
 
     // Cheap change detector so the panel only rebinds when something visible changed.
-    public string DetailsState => string.Join("|", FiveReset, WeekReset, LastUpdated, Status, CodexLastUpdated, AgLastUpdated, AgStatus,
-        AgGeminiFive.Reset, AgGeminiWeek.Reset, AgClaudeFive.Reset, AgClaudeWeek.Reset, ResolvedProvider, CodexRunning, AntigravityRunning);
+    public string DetailsState => string.Join("|", FiveReset, WeekReset, LastUpdated, Status, CodexLastUpdated, GeminiAppLastUpdated, GeminiAppStatus, AgLastUpdated, AgStatus,
+        GeminiAppFive.Reset, GeminiAppWeek.Reset, AgGeminiFive.Reset, AgGeminiWeek.Reset, AgClaudeFive.Reset, AgClaudeWeek.Reset, ResolvedProvider, CodexRunning, AntigravityRunning);
 
     public event PropertyChangedEventHandler? PropertyChanged;
     public void Notify() => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(null));

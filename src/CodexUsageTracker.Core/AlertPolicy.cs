@@ -6,17 +6,18 @@ public sealed class AlertPolicy
     public IReadOnlyList<string> Evaluate(UsageSnapshot snapshot, TrackerSettings settings, DateTimeOffset now)
     {
         var messages = new List<string>();
-        if (!settings.AlertsEnabled || snapshot.Source != "Codex app-server" || snapshot.IsStale(now)) return messages;
+        if (!settings.AlertsEnabled || snapshot.Source is not ("Codex app-server" or "Gemini App") || snapshot.IsStale(now)) return messages;
+        var prefix = snapshot.Source == "Gemini App" ? "Gemini App " : "";
         foreach (var (label, window) in new[] { ("5-hour", snapshot.FiveHour), ("Weekly", snapshot.Weekly) })
         {
             if (window is null || window.HasExpired(now) || window.ResetsAt is null) continue;
             foreach (var threshold in new[] { settings.CriticalPercent, settings.WarningPercent }.Distinct())
             {
-                var key = $"{label}:{window.ResetsAt}:{threshold}";
+                var key = $"{prefix}{label}:{window.ResetsAt}:{threshold}";
                 if (window.RemainingPercent > threshold || !delivered.Add(key)) continue;
-                messages.Add($"{label} quota: {window.RemainingPercent:0}% remaining. {window.Countdown(now)}.");
+                messages.Add($"{prefix}{label} quota: {window.RemainingPercent:0}% remaining. {window.Countdown(now)}.");
                 // A critical notification also covers the warning level for this window.
-                if (threshold == settings.CriticalPercent) delivered.Add($"{label}:{window.ResetsAt}:{settings.WarningPercent}");
+                if (threshold == settings.CriticalPercent) delivered.Add($"{prefix}{label}:{window.ResetsAt}:{settings.WarningPercent}");
                 break;
             }
         }

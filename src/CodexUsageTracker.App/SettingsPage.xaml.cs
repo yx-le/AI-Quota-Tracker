@@ -16,8 +16,10 @@ public partial class SettingsPage : UserControl
         ThemeChoice.SelectedIndex = settings.Theme == "Light" ? 1 : settings.Theme == "Dark" ? 2 : 0;
         Executable.Text = settings.CodexExecutable;
         EdgeEnabled.IsChecked = settings.EdgeBar;
+        MonitorGeminiApp.IsChecked = settings.MonitorGeminiApp;
         MonitorAg.IsChecked = settings.MonitorAntigravity;
-        ProviderChoice.SelectedIndex = settings.ActiveProvider == "Gemini" ? 1 : settings.ActiveProvider == "ClaudeGpt" ? 2 : 0;
+        ProviderChoice.SelectedIndex = settings.ActiveProvider switch { "GeminiApp" => 1, "Gemini" => 2, "ClaudeGpt" => 3, _ => 0 };
+        RefreshGeminiConnection();
         RefreshAntigravityConnection();
         CircleTransparency.Value = settings.CircleTransparency;
         EdgeTransparency.Value = settings.EdgeTransparency;
@@ -25,7 +27,7 @@ public partial class SettingsPage : UserControl
         UpdateTransparencyLabels();
         // Subscribe after initialization: populating controls must never overwrite
         // the preferences loaded from disk with XAML defaults.
-        foreach (var checkbox in new[] { OnlyRunning, Floating, EdgeEnabled, Alerts, MonitorAg })
+        foreach (var checkbox in new[] { OnlyRunning, Floating, EdgeEnabled, Alerts, MonitorGeminiApp, MonitorAg })
             checkbox.Click += (_, _) => SaveDisplayPreferences();
         ThemeChoice.SelectionChanged += (_, _) => SaveDisplayPreferences();
         ProviderChoice.SelectionChanged += (_, _) => SaveDisplayPreferences();
@@ -49,7 +51,7 @@ public partial class SettingsPage : UserControl
         EdgeTransparencyValue.Text = $"{EdgeTransparency.Value:0}%";
         PanelTransparencyValue.Text = $"{PanelTransparency.Value:0}%";
     }
-    private void DragWindow(object sender, MouseButtonEventArgs e) { if (e.LeftButton == MouseButtonState.Pressed) Window.GetWindow(this)?.DragMove(); }
+
     private void Browse(object sender, RoutedEventArgs e)
     {
         var dialog = new OpenFileDialog { Filter = "Codex executable (codex.exe)|codex.exe", CheckFileExists = true };
@@ -66,8 +68,9 @@ public partial class SettingsPage : UserControl
         settings.OnlyWhileCodexRunning = OnlyRunning.IsChecked == true;
         settings.FloatingWidget = Floating.IsChecked == true;
         settings.AlertsEnabled = Alerts.IsChecked == true;
+        settings.MonitorGeminiApp = MonitorGeminiApp.IsChecked == true;
         settings.MonitorAntigravity = MonitorAg.IsChecked == true;
-        settings.ActiveProvider = ProviderChoice.SelectedIndex switch { 1 => "Gemini", 2 => "ClaudeGpt", _ => "Codex" };
+        settings.ActiveProvider = ProviderChoice.SelectedIndex switch { 1 => "GeminiApp", 2 => "Gemini", 3 => "ClaudeGpt", _ => "Codex" };
         settings.Theme = ((ComboBoxItem)ThemeChoice.SelectedItem).Content.ToString()!;
         settings.CircleTransparency = (int)CircleTransparency.Value;
         settings.EdgeTransparency = (int)EdgeTransparency.Value;
@@ -90,6 +93,25 @@ public partial class SettingsPage : UserControl
         if (!controller.TrySaveSettings(settings, out var error)) { Validation.Text = error; return false; }
         Validation.Text = "Saved automatically";
         return true;
+    }
+    private void RefreshGeminiConnection()
+    {
+        GeminiConnection.Text = controller.GeminiAppSignedIn ? "Signed in · Gemini App session active" : "Not signed in";
+        GeminiSignOutButton.IsEnabled = controller.GeminiAppSignedIn;
+    }
+    private async void SignInGeminiApp(object sender, RoutedEventArgs e)
+    {
+        GeminiSignInButton.IsEnabled = false;
+        GeminiNotice.Text = "Sign in to Gemini in the window that opened, then click Check quota & close.";
+        GeminiNotice.Text = await controller.SignInGeminiAppAsync();
+        RefreshGeminiConnection();
+        GeminiSignInButton.IsEnabled = true;
+    }
+    private void SignOutGeminiApp(object sender, RoutedEventArgs e)
+    {
+        controller.SignOutGeminiApp();
+        GeminiNotice.Text = "Signed out. Private Gemini browser session cleared.";
+        RefreshGeminiConnection();
     }
     private void RefreshAntigravityConnection()
     {

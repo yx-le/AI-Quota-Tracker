@@ -18,7 +18,7 @@ public partial class DetailsWindow : Window
     private void Settings(object sender, RoutedEventArgs e) => controller.ShowSettings();
     private void CycleProvider(object sender, RoutedEventArgs e) => controller.CycleProvider();
     private void Collapse(object sender, RoutedEventArgs e) => Hide();
-    private void DragWindow(object sender, MouseButtonEventArgs e) { if (e.LeftButton == MouseButtonState.Pressed) DragMove(); }
+
     private void OnKeyDown(object sender, KeyEventArgs e)
     {
         if (e.Key != Key.Escape) return;

@@ -1,13 +1,43 @@
-<Window x:Class="CodexUsageTracker.App.WidgetWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:local="clr-namespace:CodexUsageTracker.App" Title="AI Quota indicator" Width="96" Height="96" WindowStyle="None" ResizeMode="NoResize" AllowsTransparency="True" Background="Transparent" ShowInTaskbar="False" Topmost="True" ShowActivated="False" PreviewMouseLeftButtonDown="PointerDown" PreviewMouseMove="PointerMove" PreviewMouseLeftButtonUp="PointerUp">
-  <Button ToolTipService.IsEnabled="False" Click="OpenDetails" AutomationProperties.Name="Open Codex quota details" Padding="0" Margin="2" Width="92" Height="92" Background="Transparent" BorderBrush="Transparent" Cursor="Hand">
+<Window x:Class="CodexUsageTracker.App.WidgetWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:local="clr-namespace:CodexUsageTracker.App" Title="AI Quota indicator" Width="96" Height="96" WindowStyle="None" ResizeMode="NoResize" AllowsTransparency="True" Background="Transparent" ShowInTaskbar="False" Topmost="True" ShowActivated="False" PreviewMouseLeftButtonDown="PointerDown" PreviewMouseMove="PointerMove" PreviewMouseLeftButtonUp="PointerUp" MouseRightButtonUp="RightClickOpenDetails">
+  <Button ToolTipService.IsEnabled="False" Click="OpenDetails" AutomationProperties.Name="Flip AI quota coin; right-click for details" Padding="0" Margin="2" Width="92" Height="92" Background="Transparent" BorderBrush="Transparent" Cursor="Hand">
     <Button.Clip><EllipseGeometry Center="46,46" RadiusX="46" RadiusY="46"/></Button.Clip>
     <Button.Template><ControlTemplate TargetType="Button"><ContentPresenter/></ControlTemplate></Button.Template>
-    <Grid Width="92" Height="92">
+    <Grid x:Name="CoinRoot" Width="92" Height="92" RenderTransformOrigin="0.5,0.5">
+      <Grid.RenderTransform><ScaleTransform x:Name="CoinScale" ScaleX="1" ScaleY="1"/></Grid.RenderTransform>
       <Ellipse Fill="{DynamicResource CircleGlassBrush}"/>
-      <local:QuotaRing x:Name="Ring" Five="{Binding FiveValue}" Week="{Binding WeekValue}" FiveBrush="{Binding FiveBrush}" WeekBrush="{Binding WeekBrush}" FiveStale="{Binding FiveStale}" WeekStale="{Binding WeekStale}" FiveExhausted="{Binding FiveExhausted}" WeekExhausted="{Binding WeekExhausted}" Margin="3"/>
-      <TextBlock Text="{Binding FiveRemaining}" FontFamily="Segoe UI" FontWeight="Medium" FontSize="20" TextAlignment="Center" VerticalAlignment="Center" HorizontalAlignment="Center">
-        <TextBlock.RenderTransform><TranslateTransform Y="-1"/></TextBlock.RenderTransform>
-      </TextBlock>
+      <!-- Front face: dual rings with minimal 5h and weekly percentages -->
+      <Grid x:Name="FrontFace">
+        <local:QuotaRing x:Name="Ring" Five="{Binding FiveValue}" Week="{Binding WeekValue}" FiveBrush="{Binding FiveBrush}" WeekBrush="{Binding WeekBrush}" FiveStale="{Binding FiveStale}" WeekStale="{Binding WeekStale}" FiveExhausted="{Binding FiveExhausted}" WeekExhausted="{Binding WeekExhausted}" Margin="3"/>
+        <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+          <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,0,0,1">
+            <TextBlock Text="5h" FontSize="8" FontWeight="SemiBold" Foreground="{Binding FiveBrush}" VerticalAlignment="Bottom" Margin="0,0,2,1.5"/>
+            <TextBlock Text="{Binding FiveRemaining}" FontFamily="Segoe UI" FontWeight="SemiBold" FontSize="13"/>
+          </StackPanel>
+          <Border Height="1" Width="28" Background="{DynamicResource BorderBrush}" Opacity="0.65" Margin="0,1,0,1"/>
+          <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,1,0,0">
+            <TextBlock Text="W" FontSize="8" FontWeight="SemiBold" Foreground="{Binding WeekBrush}" VerticalAlignment="Bottom" Margin="0,0,3,1"/>
+            <TextBlock Text="{Binding WeekRemaining}" FontFamily="Segoe UI" FontWeight="Medium" FontSize="11.5"/>
+          </StackPanel>
+        </StackPanel>
+      </Grid>
+      <!-- Back face: provider, reset countdowns, and a Details pill -->
+      <Grid x:Name="BackFace" Visibility="Collapsed">
+        <Ellipse Margin="4" Stroke="{DynamicResource BorderBrush}" StrokeThickness="1.5"/>
+        <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Width="66">
+          <TextBlock Text="{Binding CompactModeLabel}" FontSize="8.5" FontWeight="SemiBold" Foreground="{DynamicResource MutedBrush}" HorizontalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,0,3"/>
+          <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+            <TextBlock Text="5h " FontSize="8.5" FontWeight="SemiBold" Foreground="{Binding FiveBrush}"/>
+            <TextBlock Text="{Binding FiveResetCompact}" FontSize="9.5" FontWeight="SemiBold"/>
+          </StackPanel>
+          <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,1,0,4">
+            <TextBlock Text="W " FontSize="8.5" FontWeight="SemiBold" Foreground="{Binding WeekBrush}"/>
+            <TextBlock Text="{Binding WeekResetCompact}" FontSize="9.5" FontWeight="Medium"/>
+          </StackPanel>
+          <Border x:Name="MorePill" Background="{DynamicResource CardBrush}" CornerRadius="8" Padding="8,1.5" HorizontalAlignment="Center">
+            <TextBlock Text="Details" FontSize="8.5" FontWeight="SemiBold"/>
+          </Border>
+        </StackPanel>
+      </Grid>
     </Grid>
   </Button>
 </Window>

@@ -14,17 +14,19 @@ public sealed class TrackerController : IDisposable
     private readonly AppServerSource server = new();
     private readonly AlertPolicy alerts = new();
     private readonly ResetRefreshSchedule resetRefresh = new();
-    private readonly ResetRefreshSchedule agResetGemini = new(), agResetClaude = new();
+    private readonly ResetRefreshSchedule agResetGemini = new(), agResetClaude = new(), geminiAppReset = new();
     private readonly AntigravityCliSource agCli = new();
     private readonly LocalAntigravitySource localAntigravity = new();
+    private readonly GeminiAppSource geminiApp;
     private readonly DpapiTokenStore tokenStore;
     private readonly AntigravityOAuthClient oauth;
     private readonly AntigravityCloudSource cloudAntigravity;
-    private DateTimeOffset lastAgAttempt = DateTimeOffset.MinValue, lastAgProcessCheck = DateTimeOffset.MinValue;
+    private DateTimeOffset lastAgAttempt = DateTimeOffset.MinValue, lastAgProcessCheck = DateTimeOffset.MinValue, lastGeminiAttempt = DateTimeOffset.MinValue;
     private bool lastCodexRunning, lastAgRunning;
     private string lastTrayState = "";
     private readonly Forms.ToolStripMenuItem trayQuota;
     private readonly Forms.ToolStripMenuItem trayWeek;
+    private readonly Forms.ToolStripMenuItem trayGeminiApp;
     private readonly Forms.ToolStripMenuItem trayAgGemini;
     private readonly Forms.ToolStripMenuItem trayAgClaude;
     private readonly Forms.ToolStripMenuItem trayProvider;
@@ -51,11 +53,13 @@ public sealed class TrackerController : IDisposable
     {
         dataDirectory ??= Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "CodexUsageTracker");
         settingsPath = Path.Combine(dataDirectory, "settings.json");
+        geminiApp = new GeminiAppSource(dataDirectory);
         tokenStore = new DpapiTokenStore(dataDirectory);
         oauth = new AntigravityOAuthClient(tokenStore);
         cloudAntigravity = new AntigravityCloudSource(oauth, tokenStore);
         Settings = TrackerSettings.Load(settingsPath, out var preferencesNotice); PreferencesNotice = preferencesNotice; App.ApplyTheme(Settings.Theme, Settings);
         ViewModel.Settings = Settings;
+        ViewModel.GeminiAppSignedIn = geminiApp.IsConnected;
         ViewModel.AntigravitySignedIn = tokenStore.Exists;
         ViewModel.AntigravityEmail = tokenStore.Load()?.Email ?? "";
         widgetWindow = new(() => new WidgetWindow(this));
@@ -73,6 +77,8 @@ public sealed class TrackerController : IDisposable
         trayQuota = new Forms.ToolStripMenuItem("Codex 5-hour", null, (_, _) => ShowDetails());
         trayWeek = new Forms.ToolStripMenuItem("Codex weekly", null, (_, _) => ShowDetails());
         menu.Items.Add(trayQuota); menu.Items.Add(trayWeek);
+        trayGeminiApp = new Forms.ToolStripMenuItem("Gemini App", null, (_, _) => ShowDetails());
+        menu.Items.Add(trayGeminiApp);
         trayAgGemini = new Forms.ToolStripMenuItem("Antigravity · Gemini", null, (_, _) => ShowDetails());
         trayAgClaude = new Forms.ToolStripMenuItem("Antigravity · Claude && GPT", null, (_, _) => ShowDetails());
         menu.Items.Add(trayAgGemini); menu.Items.Add(trayAgClaude);
@@ -151,22 +157,26 @@ public sealed class TrackerController : IDisposable
             var offline = ViewModel.AntigravitySignedIn && (Settings.ActiveProvider is "Gemini" or "ClaudeGpt" || details.IsVisible);
             agWant = agReset || ((ViewModel.AntigravityRunning || offline) && (agJustStarted || now - lastAgAttempt > TimeSpan.FromSeconds(60)));
         }
-        if (codexWant || agWant) await RefreshAsync(codexWant, agWant);
+        var geminiWant = Settings.MonitorGeminiApp && geminiApp.IsConnected
+            && (geminiAppReset.ShouldRefresh(ViewModel.GeminiAppSnapshot, now) || now - lastGeminiAttempt > TimeSpan.FromMinutes(2));
+        if (codexWant || agWant || geminiWant) await RefreshAsync(codexWant, agWant, geminiWant);
     }
 
-    public Task RefreshAsync() => RefreshAsync(true, Settings.MonitorAntigravity);
+    public Task RefreshAsync() => RefreshAsync(true, Settings.MonitorAntigravity, Settings.MonitorGeminiApp && geminiApp.IsConnected);
 
-    public async Task RefreshAsync(bool refreshCodex, bool refreshAntigravity)
+    public async Task RefreshAsync(bool refreshCodex, bool refreshAntigravity, bool refreshGeminiApp = false)
     {
         if (ViewModel.Busy || disposed) return;
         ViewModel.Busy = true; ViewModel.Notify();
         if (refreshCodex) lastAttempt = DateTimeOffset.UtcNow;
         if (refreshAntigravity) lastAgAttempt = DateTimeOffset.UtcNow;
+        if (refreshGeminiApp) lastGeminiAttempt = DateTimeOffset.UtcNow;
         try
         {
             var codexTask = refreshCodex ? ReadCodexAsync(Settings.CodexExecutable) : Task.FromResult<(UsageSnapshot, string)?>(null);
             var agTask = refreshAntigravity ? ReadAntigravityAsync() : Task.FromResult<(AntigravitySnapshot?, string, bool, string)?>(null);
-            await Task.WhenAll(codexTask, agTask);
+            var geminiTask = refreshGeminiApp ? geminiApp.ReadAsync(lifetime.Token) : Task.FromResult<(UsageSnapshot? Snapshot, string Detail)>((null, ""));
+            await Task.WhenAll(codexTask, agTask, geminiTask);
             if (disposed) return;
             if (codexTask.Result is { } codex)
             {
@@ -181,6 +191,15 @@ public sealed class TrackerController : IDisposable
                 ViewModel.AntigravitySourceDetail = ag.Item2; ViewModel.AntigravitySignedIn = ag.Item3; ViewModel.AntigravityEmail = ag.Item4;
                 foreach (var message in alerts.EvaluateAntigravity(ViewModel.AgSnapshot, Settings, DateTimeOffset.UtcNow))
                     tray.ShowBalloonTip(7000, "Antigravity quota running low", message, Forms.ToolTipIcon.Warning);
+            }
+            if (refreshGeminiApp)
+            {
+                var gem = geminiTask.Result;
+                if (gem.Snapshot is { } gSnap) ViewModel.GeminiAppSnapshot = gSnap;
+                ViewModel.GeminiAppSourceDetail = gem.Detail; ViewModel.GeminiAppSignedIn = geminiApp.IsConnected;
+                if (gem.Snapshot is { } gLive)
+                    foreach (var message in alerts.Evaluate(gLive, Settings, DateTimeOffset.UtcNow))
+                        tray.ShowBalloonTip(7000, "Gemini App quota running low", message, Forms.ToolTipIcon.Warning);
             }
             ViewModel.Notify();
             UpdateTray();
@@ -284,13 +303,40 @@ public sealed class TrackerController : IDisposable
     public bool AntigravitySignedIn => ViewModel.AntigravitySignedIn;
     public string AntigravityEmail => ViewModel.AntigravityEmail;
 
+    public bool GeminiAppSignedIn => ViewModel.GeminiAppSignedIn;
+    public async Task<string> SignInGeminiAppAsync()
+    {
+        geminiApp.ResetHiddenHost();
+        var window = new GeminiLoginWindow(geminiApp);
+        window.ShowDialog();
+        ViewModel.GeminiAppSignedIn = geminiApp.IsConnected;
+        ViewModel.Notify();
+        if (!window.Completed) return geminiApp.IsConnected ? "Gemini App session kept." : "Sign-in closed.";
+        await RefreshAsync(false, false, true);
+        return ViewModel.GeminiAppSnapshot.HasData ? "Connected · Gemini App quota updated." : ViewModel.GeminiAppSourceDetail;
+    }
+    public void SignOutGeminiApp()
+    {
+        geminiApp.SignOut();
+        ViewModel.GeminiAppSignedIn = false;
+        ViewModel.GeminiAppSnapshot = UsageSnapshot.Unavailable(DateTimeOffset.UtcNow);
+        ViewModel.GeminiAppSourceDetail = "Not signed in · open Settings → Advanced to sign in to Gemini App.";
+        ViewModel.Notify(); UpdateTray();
+    }
+
     public void SetActiveProvider(string provider)
     {
-        if (provider is not ("Codex" or "Gemini" or "ClaudeGpt")) return;
+        if (provider is not ("Codex" or "GeminiApp" or "Gemini" or "ClaudeGpt")) return;
         var candidate = Settings.Copy(); candidate.ActiveProvider = provider;
         TrySaveSettings(candidate, out _);
     }
-    public void CycleProvider() => SetActiveProvider(Settings.ActiveProvider switch { "Codex" => "Gemini", "Gemini" => "ClaudeGpt", _ => "Codex" });
+    public void CycleProvider() => SetActiveProvider(Settings.ActiveProvider switch
+    {
+        "Codex" => Settings.MonitorGeminiApp ? "GeminiApp" : "Gemini",
+        "GeminiApp" => Settings.MonitorAntigravity ? "Gemini" : "Codex",
+        "Gemini" => "ClaudeGpt",
+        _ => "Codex"
+    });
 
     private void UpdateTray()
     {
@@ -339,11 +385,13 @@ public sealed class TrackerController : IDisposable
     {
         trayQuota.ShortcutKeyDisplayString = ViewModel.CodexFive.Remaining;
         trayWeek.ShortcutKeyDisplayString = ViewModel.CodexWeek.Remaining;
+        trayGeminiApp.ShortcutKeyDisplayString = $"{ViewModel.GeminiAppFive.Remaining} · {ViewModel.GeminiAppWeek.Remaining}";
+        trayGeminiApp.Visible = Settings.MonitorGeminiApp;
         trayAgGemini.ShortcutKeyDisplayString = $"{ViewModel.AgGeminiFive.Remaining} · {ViewModel.AgGeminiWeek.Remaining}";
         trayAgClaude.ShortcutKeyDisplayString = $"{ViewModel.AgClaudeFive.Remaining} · {ViewModel.AgClaudeWeek.Remaining}";
         foreach (var item in trayAgItems) item.Visible = Settings.MonitorAntigravity;
-        trayProvider.Visible = Settings.MonitorAntigravity;
-        trayProvider.Text = "Compact display: " + (Settings.ActiveProvider == "ClaudeGpt" ? "Claude && GPT" : Settings.ActiveProvider);
+        trayProvider.Visible = Settings.MonitorAntigravity || Settings.MonitorGeminiApp;
+        trayProvider.Text = "Compact display: " + (Settings.ActiveProvider switch { "GeminiApp" => "Gemini App", "Gemini" => "AG Gemini", "ClaudeGpt" => "Claude && GPT", _ => "Codex" });
         trayFloating.Text = Settings.FloatingWidget ? "Hide floating circle" : "Show floating circle";
         trayEdge.Text = Settings.EdgeBar ? "Hide slim edge bar" : "Show slim edge bar";
         if (tray.ContextMenuStrip is { } menu)
@@ -370,11 +418,11 @@ public sealed class TrackerController : IDisposable
         var work = new LayoutRect(area.Left / dpi.DpiScaleX, area.Top / dpi.DpiScaleY, area.Width / dpi.DpiScaleX, area.Height / dpi.DpiScaleY);
         var anchor = new LayoutRect(anchorWindow.Left, anchorWindow.Top, anchorWindow.Width, anchorWindow.Height);
         if (anchorWindow == details || !anchorWindow.IsVisible) anchor = new LayoutRect(work.Right - 96, work.Bottom - 96, 96, 96);
-        var panelWidth = details.IsSettingsPage ? 420 : 360;
+        var panelWidth = 380d;
         var panelHeight = details.PreferredHeight(Math.Min(panelWidth, work.Width));
         var placement = useEdge
-            ? PanelPlacement.FromEdgeBar(work, anchor, Settings.Edge, panelWidth, panelHeight)
-            : PanelPlacement.Beside(work, anchor, panelWidth, panelHeight);
+            ? PanelPlacement.FromEdgeBar(work, anchor, Settings.Edge, panelWidth, panelHeight, gap: 6)
+            : PanelPlacement.Beside(work, anchor, panelWidth, panelHeight, gap: 6);
         details.Width = placement.Width; details.Height = placement.Height;
         details.Left = placement.Left; details.Top = placement.Top;
     }
@@ -418,6 +466,8 @@ public sealed class TrackerController : IDisposable
         Settings.OnlyWhileCodexRunning = false;
         var now = DateTimeOffset.UtcNow;
         ViewModel.Snapshot = new(now, "Preview · synthetic data", new(27, 300, now.AddHours(3)), new(58, 10080, now.AddDays(3)));
+        ViewModel.GeminiAppSnapshot = new(now, "Preview · synthetic data", new(18, 300, now.AddHours(4)), new(40, 10080, now.AddDays(5)));
+        ViewModel.GeminiAppSourceDetail = "PREVIEW · synthetic quota for layout verification";
         ViewModel.AgSnapshot = new(now, "Preview · synthetic data", new[]
         {
             new AntigravityPoolSnapshot(AntigravityPools.Gemini, "Gemini Models", new(20, 300, now.AddHours(2)), new(35, 10080, now.AddDays(4))),
@@ -437,6 +487,7 @@ public sealed class TrackerController : IDisposable
                 using var file = File.Create(Path.Combine(directory, name + ".png")); encoder.Save(file);
             }
             Capture("widget", widget, 4); Capture("details", details);
+            widget.SetFlipped(true); Capture("widget-back", widget, 4); widget.SetFlipped(false);
             if (((ScrollViewer)details.FindName("UsageScroll")).ScrollableHeight > 1 && details.Height < 700)
                 throw new InvalidOperationException("Details panel should fit without a scrollbar.");
             PreviewScene.Save(Path.Combine(directory, "widget-context.png"), widget, false);
@@ -506,6 +557,7 @@ public sealed class TrackerController : IDisposable
                 // Exercise the widest quota string before capturing the actual native menu.
                 trayQuota.ShortcutKeyDisplayString = "100%";
                 trayWeek.ShortcutKeyDisplayString = "100%";
+                trayGeminiApp.ShortcutKeyDisplayString = "100% · 100%";
                 trayAgGemini.ShortcutKeyDisplayString = "100% · 100%";
                 trayAgClaude.ShortcutKeyDisplayString = "100% · 100%";
                 menu.CreateControl(); menu.Size = menu.GetPreferredSize(Drawing.Size.Empty);
@@ -525,7 +577,7 @@ public sealed class TrackerController : IDisposable
 
     public void Dispose()
     {
-        if (disposed) return; disposed = true; lifetime.Cancel(); timer.Stop();
+        if (disposed) return; disposed = true; lifetime.Cancel(); timer.Stop(); geminiApp.Dispose();
         SystemEvents.UserPreferenceChanged -= OnSystemPreferenceChanged; SystemEvents.DisplaySettingsChanged -= OnDisplayChanged;
         tray.Visible = false; tray.ContextMenuStrip?.Dispose(); tray.Dispose(); ownedIcon?.Dispose();
     }
