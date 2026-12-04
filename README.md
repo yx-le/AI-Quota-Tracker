@@ -1,8 +1,8 @@
 # AI Quota Tracker
 
-**Your remaining Codex and Antigravity quota, at a glance.** A minimal Windows companion with a movable circle, a slim edge bar, and a system tray menu. Click for reset times and quota details across Codex, Antigravity · Gemini, and Antigravity · Claude & GPT, then get back to work.
+**Your remaining Codex, Gemini App, and Antigravity quota, at a glance.** A minimal Windows companion with a flippable circle coin widget, a slim edge bar, and a system tray menu. Click for reset times and quota details across Codex, Gemini App, Antigravity · Gemini, and Antigravity · Claude & GPT, then get back to work.
 
-Windows 10/11 x64 · C# / .NET 8 / WPF · Uses your existing Codex and Antigravity sign-ins
+Windows 10/11 x64 · C# / .NET 8 / WPF · Uses your existing Codex, Gemini App, and Antigravity sign-ins
 
 [Get started](#get-started) · [Choose your display](#choose-your-display) · [Quota details](#quota-details) · [Privacy](#privacy) · [Build from source](docs/DEVELOPMENT.md)
 
@@ -14,7 +14,8 @@ Windows 10/11 x64 · C# / .NET 8 / WPF · Uses your existing Codex and Antigravi
 2. Extract the whole ZIP to a permanent folder and open **AIQuotaTracker.exe**. Keep its companion files together. The portable build includes the .NET runtime and runs without administrator access.
 3. Find the circular tracker icon in the **system tray beside the clock**. Check Windows' overflow menu if it is hidden. Open **Settings → Display** to enable the circle, edge bar, or both.
 4. **Codex:** Open Codex and sign in normally. The tracker finds `codex.exe` automatically (or select it in **Settings → Advanced**).
-5. **Antigravity (optional):** Install the official Antigravity CLI (`irm https://antigravity.google/cli/install.ps1 | iex`) and run `agy` once to sign in. The tracker reads quota via `agy -p /usage --output-format json` without consuming model quota. You can turn Antigravity monitoring on or off in **Settings → Display**.
+5. **Gemini App (optional):** Open **Settings → Advanced** and click **Sign in to Gemini App**. Sign in once inside the app-private Edge WebView2 window; the tracker reads `gemini.google.com/usage` using that isolated session. You can turn Gemini App monitoring on or off in **Settings → Display**.
+6. **Antigravity (optional):** Install the official Antigravity CLI (`irm https://antigravity.google/cli/install.ps1 | iex`) and run `agy` once to sign in. The tracker reads quota via `agy -p /usage --output-format json` without consuming model quota. You can turn Antigravity monitoring on or off in **Settings → Display**.
 
 **Fresh installs start in the system tray**, with both floating displays off. Existing preferences are preserved. By default, enabled displays appear only while Codex or Antigravity is running.
 
@@ -24,17 +25,19 @@ Enable **Automatically launch with Codex or Antigravity** in Settings for hands-
 
 | Display | What it shows | Interaction |
 | --- | --- | --- |
-| **Circle widget** | 5-hour remaining percentage; outer 5-hour and inner weekly rings | Drag to move. Click for a panel centered beside the circle. |
-| **Slim edge bar** | Both remaining percentages with teal and lavender indicators | Drag toward the top, left, or right edge to snap and adapt. Click for details. |
-| **System tray** | Circular status icon and quick actions | Click for details; right-click for Codex & Antigravity quotas, switcher, refresh, Settings, or quit. |
+| **Circle widget** | Both `5h` and `W` remaining percentages in the center plus outer 5-hour and inner weekly rings | Left-click to flip like a coin and view the provider name, `5h`/`W` reset countdowns, and a `Details` pill. Click `Details` or right-click to open the attached panel. Drag to move with the open panel following. |
+| **Slim edge bar** | Both remaining percentages with teal and lavender indicators | Drag toward the top, left, or right edge to snap and adapt; attached panel follows when moved. Click for details. |
+| **System tray** | Circular status icon and quick actions | Click for details; right-click for Codex, Gemini App & Antigravity quotas, switcher, refresh, Settings, or quit. |
 
-Use the **Codex / Gemini / Claude & GPT** selector (top-right of the details panel, tray menu, or **Settings → Display**) to choose which quota drives the circle widget, slim edge bar, and tray icon.
+Use the **Codex / Gemini App / AG Gemini / Claude & GPT** selector (top-right of the details panel, tray menu, or **Settings → Display**) to choose which quota drives the circle widget, slim edge bar, and tray icon.
 
 Circle and edge bar have equal, independent controls. Enable either, both, or leave both off and use the tray. There is **no separate taskbar display**.
 
 The edge bar is **28 DIPs thick** on the top or sides, with upright numbers on the sides. Its background is **75% transparent by default**. It overlays the desktop without reserving screen space.
 
-### Panels follow the display you click
+### Panels stay attached to the display you click
+
+Details and Settings remain anchored beside the circle widget or edge bar at a consistent width—switching views or dragging a widget keeps the panel attached instead of detaching or swinging across the screen.
 
 - **Circle:** centered vertically beside it, with an above/below fallback when neither side has room.
 - **Left or right edge bar:** centered vertically beside the bar, toward the desktop.
@@ -44,9 +47,9 @@ Near monitor corners, the panel shifts to stay inside the work area and keep the
 
 ## Quota details
 
-The compact panel shows **Codex**, **Antigravity · Gemini**, and **Antigravity · Claude & GPT** in three unified cards—each with **5-hour and weekly remaining %**, **reset countdowns**, **exact reset dates and local times**, and **last reading time**. Hover over a card for its data source.
+The compact panel shows **Codex**, **Gemini App**, **Antigravity · Gemini**, and **Antigravity · Claude & GPT** in four unified cards—each with **5-hour and weekly remaining %**, **reset countdowns**, **exact reset dates and local times**, and **last reading time**. Hover over a card for its data source.
 
-<img src="docs/images/details.png" width="1280" alt="The compact unified quota panel over an illustrative workspace: Codex, Antigravity Gemini, and Antigravity Claude & GPT cards with 5-hour and weekly percentages, reset countdowns and dates, provider switcher, refresh, and Settings." />
+<img src="docs/images/details.png" width="1280" alt="The compact unified quota panel over an illustrative workspace: Codex, Gemini App, Antigravity Gemini, and Antigravity Claude & GPT cards with 5-hour and weekly percentages, reset countdowns and dates, provider switcher, refresh, and Settings." />
 
 **Percentages mean remaining allowance.** For example, **73% remaining means 27% used**. The 5-hour and weekly limits are separate, with independent reset times.
 
@@ -68,23 +71,24 @@ Warning thresholds are configurable. An exhausted quota keeps a visible warning 
 - **Refresh:** automatic checks about every 60 seconds while Codex or Antigravity runs; additional checks when a reset is due. Manual refresh is available in the panel and tray menu.
 - **Resource use:** disabled indicators are created only when needed, and unchanged UI does not rebind every second.
 - **Appearance:** Light, Dark, or System theme. Adjust transparency separately for the circle, edge bar, and panel. Positions and preferences are remembered.
-- **Navigation:** click an indicator to toggle details. Settings opens within the same panel. Escape returns from Settings, then closes the panel.
+- **Navigation:** left-click the circle to flip between percentages and reset timers, click the back `Details` pill or right-click to toggle details, or click the edge bar/tray icon. Settings opens within the same attached panel; Escape returns from Settings, then closes the panel.
 - **Startup:** the watcher checks for Codex or Antigravity every two seconds. Quit stops the tracker for the current session; a later restart can launch it again. Disable automatic launch in Settings to stop the watcher.
 - **Portable updates:** keep the extracted files together. Disable automatic launch before moving the folder, then re-enable it from the new location.
 
 ## Privacy
 
-**No API key, browser cookies, tracker telemetry, or prompt/response storage.**
+**No API key, regular browser cookie access, tracker telemetry, or prompt/response storage.**
 - **Codex** readings come from **Codex app-server → local Codex fallback → N/A** using your existing sign-in.
+- **Gemini App** readings come from an isolated, app-private Edge WebView2 profile under `%LOCALAPPDATA%\CodexUsageTracker\GeminiWebView2` (`gemini.google.com/usage`). Cookies never leave that private profile, your regular browser sessions are never touched, and clicking **Sign out** deletes the profile.
 - **Antigravity** readings come from **`agy -p /usage --output-format json` → local Antigravity server → optional Google OAuth fallback** (if configured, OAuth tokens are encrypted per-user with Windows DPAPI and never stored in `settings.json`).
 
-Only preferences are saved in `%LOCALAPPDATA%\CodexUsageTracker`. The Codex fallback reads quota fields from existing local Codex session records without retaining conversation content.
+Only preferences (plus the optional private Gemini WebView2 profile and DPAPI-protected tokens if used) are stored in `%LOCALAPPDATA%\CodexUsageTracker`. The Codex fallback reads quota fields from existing local Codex session records without retaining conversation content.
 
 [Data sources and storage details](docs/DATA-AND-PRIVACY.md)
 
 ## Development
 
-The desktop app has **102 automated tests**, including Codex and Antigravity quota parsing, pool selection, reset handling, preference recovery, DPAPI token storage, alert deduplication, and centered panel placement. Builds and visual checks run on Windows 11 x64. Windows 10 is targeted but has not been tested on a separate machine; physical multi-monitor testing is also limited.
+The desktop app has **103 automated tests**, including Codex, Gemini App GraphQL, and Antigravity quota parsing, zero-epoch unused-bucket handling, pool selection, reset handling, preference recovery, DPAPI token storage, alert deduplication, and centered panel placement. Builds and visual checks run on Windows 11 x64. Windows 10 is targeted but has not been tested on a separate machine; physical multi-monitor testing is also limited.
 
 A background `codex.exe` or Antigravity process counts as running even when its main window is closed. Windows may suppress notification balloons. The tracker has no automatic updater.
 

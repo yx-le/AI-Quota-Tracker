@@ -49,10 +49,13 @@ Text 'A movable glance at your remaining quota.' 80 226 17 '#A8B7C7'
 Text 'Slim edge bar' 672 186 26 '#F5F8FB' $true
 Text 'Adapts to the top or either side of your screen.' 672 226 17 '#A8B7C7'
 RoundedBox 80 270 504 394 16 '#15212C'
-Picture 'widget-closeup.png' 236 350 192 192
-Text '5-hour: center + outer ring' 158 582 17 '#79D8C0'
-Text 'Weekly: inner ring' 196 612 17 '#B0B9EB'
-Text 'Drag to move. Click for details.' 80 698 18 '#D5DFE9'
+Picture 'widget-closeup.png' 116 332 188 188
+Picture 'widget-back-closeup.png' 360 332 188 188
+Text 'FRONT' 184 534 12 '#A8B7C7' $true
+Text 'BACK (FLIP)' 416 534 12 '#A8B7C7' $true
+Text '5-hour + weekly in center & dual rings' 138 578 17 '#79D8C0'
+Text 'Back: provider, reset timers & Details' 142 608 17 '#B0B9EB'
+Text 'Click to flip. Details pill or right-click for panel.' 80 698 18 '#D5DFE9'
 RoundedBox 672 270 528 92 16 '#15212C'
 Text 'TOP EDGE' 696 305 12 '#A8B7C7' $true
 Picture 'edge-top.png' 860 288 264 56
