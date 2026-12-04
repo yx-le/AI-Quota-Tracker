@@ -235,5 +235,25 @@ public sealed class AntigravityTests : IDisposable
         Assert.Equal("schema", badErr);
     }
 
+    [Fact]
+    public void CycleActiveProvider_StepsBidirectionallyAndSkipsDisabled()
+    {
+        var allEnabled = new TrackerSettings { MonitorGeminiApp = true, MonitorAntigravity = true, ActiveProvider = "Codex" };
+        Assert.Equal("GeminiApp", allEnabled.CycleActiveProvider(1));
+        Assert.Equal("ClaudeGpt", allEnabled.CycleActiveProvider(-1));
+
+        allEnabled.ActiveProvider = "ClaudeGpt";
+        Assert.Equal("Codex", allEnabled.CycleActiveProvider(1));
+        Assert.Equal("Gemini", allEnabled.CycleActiveProvider(-1));
+
+        var noGeminiApp = new TrackerSettings { MonitorGeminiApp = false, MonitorAntigravity = true, ActiveProvider = "Codex" };
+        Assert.Equal("Gemini", noGeminiApp.CycleActiveProvider(1));
+        Assert.Equal("ClaudeGpt", noGeminiApp.CycleActiveProvider(-1));
+
+        var codexOnly = new TrackerSettings { MonitorGeminiApp = false, MonitorAntigravity = false, ActiveProvider = "Gemini" };
+        Assert.Equal("Codex", codexOnly.CycleActiveProvider(1));
+        Assert.Equal("Codex", codexOnly.CycleActiveProvider(-1));
+    }
+
     public void Dispose() { if (Directory.Exists(directory)) Directory.Delete(directory, true); }
 }

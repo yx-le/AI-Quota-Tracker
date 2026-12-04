@@ -73,6 +73,10 @@ public partial class App : Application
         Current.Resources["EdgeGlassBrush"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString(dark ? "#40141E28" : "#40FFFFFF"));
         Current.Resources["EdgeFiveAccent"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString(dark ? "#79C8B6" : "#34786A"));
         Current.Resources["EdgeWeekAccent"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString(dark ? "#A8ACD8" : "#656995"));
+        Current.Resources["ProviderCodexBrush"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString(dark ? "#D8E4EE" : "#253D4D"));
+        Current.Resources["ProviderGeminiAppBrush"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString(dark ? "#6BB8FF" : "#1A73E8"));
+        Current.Resources["ProviderAgGeminiBrush"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString(dark ? "#C49BFF" : "#7C3AED"));
+        Current.Resources["ProviderAgClaudeBrush"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString(dark ? "#F4A57C" : "#C85A28"));
         settings ??= new TrackerSettings();
         void BackgroundAlpha(string key, double opacity)
         {

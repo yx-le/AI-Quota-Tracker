@@ -47,9 +47,17 @@ public sealed class TrackerViewModel : INotifyPropertyChanged
         "ClaudeGpt" => AgSnapshot.ToUsageSnapshot("ClaudeGpt", Now),
         _ => Snapshot
     };
+    private static readonly Geometry CodexGlyph = FreezeGeometry("F0 M 8,1 L 14.06,4.5 L 14.06,11.5 L 8,15 L 1.94,11.5 L 1.94,4.5 Z M 8,3.4 L 11.98,5.7 L 11.98,10.3 L 8,12.6 L 4.02,10.3 L 4.02,5.7 Z");
+    private static readonly Geometry GeminiAppGlyph = FreezeGeometry("M 8,0.8 C 8.4,5.4 10.6,7.6 15.2,8 C 10.6,8.4 8.4,10.6 8,15.2 C 7.6,10.6 5.4,8.4 0.8,8 C 5.4,7.6 7.6,5.4 8,0.8 Z");
+    private static readonly Geometry AgGeminiGlyph = FreezeGeometry("M 8,1.2 L 14.8,14.2 L 11.9,14.2 L 8,6.6 L 4.1,14.2 L 1.2,14.2 Z M 8,10.8 A 1.5,1.5 0 1 0 8,13.8 A 1.5,1.5 0 1 0 8,10.8 Z");
+    private static readonly Geometry AgClaudeGlyph = FreezeGeometry("M 8,0.8 L 9.3,5.75 L 14.24,4.4 L 10.6,8 L 14.24,11.6 L 9.3,10.25 L 8,15.2 L 6.7,10.25 L 1.76,11.6 L 5.4,8 L 1.76,4.4 L 6.7,5.75 Z");
+    private static Geometry FreezeGeometry(string path) { var g = Geometry.Parse(path); g.Freeze(); return g; }
+
     public string CompactProviderBadge => ResolvedProvider switch { "GeminiApp" => "GA", "Gemini" => "GM", "ClaudeGpt" => "CL", _ => "CX" };
     public string CompactProviderTooltip => ResolvedProvider switch { "GeminiApp" => "Gemini App", "Gemini" => "Antigravity · Gemini", "ClaudeGpt" => "Antigravity · Claude & GPT", _ => "Codex" };
     public string CompactModeLabel => ResolvedProvider switch { "GeminiApp" => "Gemini App", "Gemini" => "AG Gemini", "ClaudeGpt" => "Claude & GPT", _ => "Codex" };
+    public Geometry ProviderGlyph => ResolvedProvider switch { "GeminiApp" => GeminiAppGlyph, "Gemini" => AgGeminiGlyph, "ClaudeGpt" => AgClaudeGlyph, _ => CodexGlyph };
+    public Brush ProviderGlyphBrush => Resource(ResolvedProvider switch { "GeminiApp" => "ProviderGeminiAppBrush", "Gemini" => "ProviderAgGeminiBrush", "ClaudeGpt" => "ProviderAgClaudeBrush", _ => "ProviderCodexBrush" });
     public string ActiveProviderChoice => ResolvedProvider;
     public Visibility SwitcherVisibility => Settings.MonitorAntigravity || Settings.MonitorGeminiApp ? Visibility.Visible : Visibility.Collapsed;
 

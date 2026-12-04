@@ -1,4 +1,5 @@
 using System.Windows.Input;
+using System.Windows.Interop;
 using Forms = System.Windows.Forms;
 
 namespace CodexUsageTracker.App;
@@ -6,9 +7,31 @@ namespace CodexUsageTracker.App;
 public partial class EdgeBarWindow : Window
 {
     private readonly TrackerController controller;
+    private HwndSource? hwndSource;
+    private int wheelDelta;
     public EdgeBarWindow(TrackerController controller)
     {
         InitializeComponent(); this.controller = controller; DataContext = controller.ViewModel; LocationChanged += (_, _) => controller.RepositionPanel();
+        SourceInitialized += (_, _) =>
+        {
+            hwndSource = HwndSource.FromHwnd(new WindowInteropHelper(this).Handle);
+            hwndSource?.AddHook(WndProc);
+        };
+        Closed += (_, _) => { hwndSource?.RemoveHook(WndProc); hwndSource = null; };
+        IsVisibleChanged += (_, _) => { if (!IsVisible) wheelDelta = 0; };
+    }
+    private void OnHoverLeave(object sender, MouseEventArgs e) => wheelDelta = 0;
+    private IntPtr WndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
+    {
+        if (msg != 0x020A) return IntPtr.Zero;
+        wheelDelta += (short)((wParam.ToInt64() >> 16) & 0xFFFF);
+        if (Math.Abs(wheelDelta) >= 120)
+        {
+            controller.CycleProvider(wheelDelta < 0 ? 1 : -1);
+            wheelDelta = 0;
+        }
+        handled = true;
+        return IntPtr.Zero;
     }
     public void Place()
     {
@@ -19,8 +42,9 @@ public partial class EdgeBarWindow : Window
         Quotas.Visibility = horizontal ? Visibility.Visible : Visibility.Collapsed;
         SideQuotas.Visibility = horizontal ? Visibility.Collapsed : Visibility.Visible;
         Quotas.Orientation = Orientation.Horizontal;
-        FiveBlock.Width = WeekBlock.Width = 54;
-        FiveBlock.Margin = new Thickness(0, 0, 10, 0);
+        var showGlyph = settings.MonitorAntigravity || settings.MonitorGeminiApp;
+        FiveBlock.Width = WeekBlock.Width = showGlyph ? 50 : 54;
+        FiveBlock.Margin = new Thickness(0, 0, showGlyph ? 6 : 10, 0);
         var screen = Forms.Screen.AllScreens.FirstOrDefault(item => item.DeviceName == settings.EdgeMonitor) ?? Forms.Screen.PrimaryScreen!;
         var dpi = VisualTreeHelper.GetDpi(this); var area = screen.WorkingArea;
         var rect = EdgeBarPlacement.Place(new(area.Left / dpi.DpiScaleX, area.Top / dpi.DpiScaleY, area.Width / dpi.DpiScaleX, area.Height / dpi.DpiScaleY), settings.Edge, settings.EdgeOffset, Width, Height);

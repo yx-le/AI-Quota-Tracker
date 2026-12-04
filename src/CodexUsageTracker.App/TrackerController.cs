@@ -330,13 +330,11 @@ public sealed class TrackerController : IDisposable
         var candidate = Settings.Copy(); candidate.ActiveProvider = provider;
         TrySaveSettings(candidate, out _);
     }
-    public void CycleProvider() => SetActiveProvider(Settings.ActiveProvider switch
+    public void CycleProvider(int step = 1)
     {
-        "Codex" => Settings.MonitorGeminiApp ? "GeminiApp" : "Gemini",
-        "GeminiApp" => Settings.MonitorAntigravity ? "Gemini" : "Codex",
-        "Gemini" => "ClaudeGpt",
-        _ => "Codex"
-    });
+        var next = Settings.CycleActiveProvider(step);
+        if (next != Settings.ActiveProvider) SetActiveProvider(next);
+    }
 
     private void UpdateTray()
     {
@@ -547,6 +545,11 @@ public sealed class TrackerController : IDisposable
             ViewModel.Snapshot = fresh with { ObservedAt = now.AddMinutes(-5), FiveHour = new(27, 300, now.AddHours(2)) };
             ViewModel.Notify(); Capture("widget-stale", widget);
             ViewModel.Snapshot = fresh; ViewModel.Notify();
+            foreach (var (suffix, provider) in new[] { ("codex", "Codex"), ("gemini-app", "GeminiApp"), ("ag-gemini", "Gemini"), ("ag-claude", "ClaudeGpt") })
+            {
+                Settings.ActiveProvider = provider; ViewModel.Notify();
+                Capture("widget-" + suffix, widget, 4);
+            }
             Settings.ActiveProvider = "Gemini"; ViewModel.Notify();
             Capture("widget-antigravity", widget);
             Settings.Edge = "Top"; edgeBar.Place(); edgeBar.Show(); edgeBar.Place(); Capture("edge-Top-antigravity", edgeBar, 4); edgeBar.Hide();

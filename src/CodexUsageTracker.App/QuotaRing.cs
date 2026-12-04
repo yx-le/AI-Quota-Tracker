@@ -21,9 +21,9 @@ public sealed class QuotaRing : FrameworkElement
     protected override void OnRender(DrawingContext drawing)
     {
         var center = new Point(ActualWidth / 2, ActualHeight / 2);
-        var radius = Math.Min(ActualWidth, ActualHeight) / 2 - 5;
-        DrawRing(drawing, center, radius, Five, FiveBrush, 5, FiveExhausted, FiveStale);
-        DrawRing(drawing, center, radius - 9, Week, WeekBrush, 3, WeekExhausted, WeekStale);
+        var radius = Math.Min(ActualWidth, ActualHeight) / 2 - 3.5;
+        DrawRing(drawing, center, radius, Five, FiveBrush, 3.5, FiveExhausted, FiveStale);
+        DrawRing(drawing, center, radius - 6.5, Week, WeekBrush, 2.5, WeekExhausted, WeekStale);
     }
     private void DrawRing(DrawingContext drawing, Point center, double radius, double percent, Brush brush, double thickness, bool exhausted, bool stale)
     {

@@ -29,6 +29,19 @@ public sealed class TrackerSettings
     public double? Top { get; set; }
     public TrackerSettings Copy() => (TrackerSettings)MemberwiseClone();
 
+    public string CycleActiveProvider(int step = 1)
+    {
+        var enabled = new List<string> { "Codex" };
+        if (MonitorGeminiApp) enabled.Add("GeminiApp");
+        if (MonitorAntigravity) { enabled.Add("Gemini"); enabled.Add("ClaudeGpt"); }
+        if (enabled.Count <= 1) return "Codex";
+        var current = enabled.IndexOf(ActiveProvider);
+        if (current < 0) current = 0;
+        var next = (current + step) % enabled.Count;
+        if (next < 0) next += enabled.Count;
+        return enabled[next];
+    }
+
     public static TrackerSettings Load(string path) => Load(path, out _);
     public static TrackerSettings Load(string path, out string notice)
     {

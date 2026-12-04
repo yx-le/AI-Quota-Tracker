@@ -2,6 +2,7 @@ using System.Windows.Input;
 using System.Windows.Media.Animation;
 using System.Runtime.InteropServices;
 using System.Windows.Interop;
+using System.Windows.Threading;
 
 namespace CodexUsageTracker.App;
 
@@ -9,28 +10,62 @@ public partial class WidgetWindow : Window
 {
     private readonly TrackerController controller;
     private readonly WidgetDragGesture gesture = new();
+    private readonly DispatcherTimer leaveTimer = new() { Interval = TimeSpan.FromMilliseconds(180) };
+    private HwndSource? hwndSource;
+    private int wheelDelta;
     private bool showingBack;
+    private bool targetBack;
     private bool flipping;
     public WidgetWindow(TrackerController controller)
     {
         InitializeComponent(); this.controller = controller; DataContext = controller.ViewModel;
         Left = controller.Settings.Left ?? SystemParameters.WorkArea.Right - Width - 24;
         Top = controller.Settings.Top ?? SystemParameters.WorkArea.Bottom - Height - 24;
-        SourceInitialized += (_, _) => ClampPosition();
-        LostMouseCapture += (_, _) => { if (gesture.IsActive) FinishGesture(openOnClick: false, null); };
-        IsVisibleChanged += (_, _) => { if (!IsVisible && gesture.IsActive) FinishGesture(openOnClick: false, null); };
+        leaveTimer.Tick += (_, _) => { leaveTimer.Stop(); if (!IsMouseOver && !gesture.IsActive) RequestFlip(false); };
+        SourceInitialized += (_, _) =>
+        {
+            ClampPosition();
+            hwndSource = HwndSource.FromHwnd(new WindowInteropHelper(this).Handle);
+            hwndSource?.AddHook(WndProc);
+        };
+        Closed += (_, _) => { leaveTimer.Stop(); hwndSource?.RemoveHook(WndProc); hwndSource = null; };
+        LostMouseCapture += (_, _) => { if (gesture.IsActive) FinishGesture(openOnClick: false); };
+        IsVisibleChanged += (_, _) =>
+        {
+            if (IsVisible) return;
+            leaveTimer.Stop(); wheelDelta = 0;
+            if (gesture.IsActive) FinishGesture(openOnClick: false);
+        };
     }
     public void SetFlipped(bool back)
     {
+        leaveTimer.Stop();
+        targetBack = back;
         showingBack = back;
+        flipping = false;
         FrontFace.Visibility = back ? Visibility.Collapsed : Visibility.Visible;
         BackFace.Visibility = back ? Visibility.Visible : Visibility.Collapsed;
         CoinScale.BeginAnimation(ScaleTransform.ScaleXProperty, null);
         CoinScale.ScaleX = 1;
     }
+    private void OnHoverEnter(object sender, MouseEventArgs e)
+    {
+        leaveTimer.Stop();
+        if (!gesture.IsActive) RequestFlip(true);
+    }
+    private void OnHoverLeave(object sender, MouseEventArgs e)
+    {
+        wheelDelta = 0;
+        if (!gesture.IsActive) { leaveTimer.Stop(); leaveTimer.Start(); }
+    }
+    private void RequestFlip(bool back)
+    {
+        targetBack = back;
+        if (flipping || showingBack == back) return;
+        FlipCoin();
+    }
     private void FlipCoin()
     {
-        if (flipping) return;
         flipping = true;
         var half = TimeSpan.FromMilliseconds(110);
         var shrink = new DoubleAnimation(1, 0, half) { EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseIn } };
@@ -40,10 +75,22 @@ public partial class WidgetWindow : Window
             FrontFace.Visibility = showingBack ? Visibility.Collapsed : Visibility.Visible;
             BackFace.Visibility = showingBack ? Visibility.Visible : Visibility.Collapsed;
             var expand = new DoubleAnimation(0, 1, half) { EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseOut } };
-            expand.Completed += (_, _) => flipping = false;
+            expand.Completed += (_, _) => { flipping = false; if (showingBack != targetBack) FlipCoin(); };
             CoinScale.BeginAnimation(ScaleTransform.ScaleXProperty, expand);
         };
         CoinScale.BeginAnimation(ScaleTransform.ScaleXProperty, shrink);
+    }
+    private IntPtr WndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
+    {
+        if (msg != 0x020A) return IntPtr.Zero;
+        wheelDelta += (short)((wParam.ToInt64() >> 16) & 0xFFFF);
+        if (Math.Abs(wheelDelta) >= 120)
+        {
+            controller.CycleProvider(wheelDelta < 0 ? 1 : -1);
+            wheelDelta = 0;
+        }
+        handled = true;
+        return IntPtr.Zero;
     }
     public void ClampPosition()
     {
@@ -69,7 +116,7 @@ public partial class WidgetWindow : Window
     {
         if (!gesture.IsActive) return;
         e.Handled = true;
-        if (e.LeftButton != MouseButtonState.Pressed) { FinishGesture(openOnClick: false, null); return; }
+        if (e.LeftButton != MouseButtonState.Pressed) { FinishGesture(openOnClick: false); return; }
         var point = PointToScreen(e.GetPosition(this));
         if (gesture.Move(point.X, point.Y) is not { } position) return;
         Left = position.Left; Top = position.Top;
@@ -79,11 +126,9 @@ public partial class WidgetWindow : Window
     {
         if (!gesture.IsActive) return;
         e.Handled = true;
-        Point? pillPoint = null;
-        if (showingBack && MorePill.IsVisible) pillPoint = e.GetPosition(MorePill);
-        FinishGesture(openOnClick: true, pillPoint);
+        FinishGesture(openOnClick: true);
     }
-    private void FinishGesture(bool openOnClick, Point? morePillPos)
+    private void FinishGesture(bool openOnClick)
     {
         var moved = gesture.End(); // Clear state before releasing capture (which raises an event).
         ReleaseMouseCapture();
@@ -92,18 +137,14 @@ public partial class WidgetWindow : Window
             ClampPosition();
             controller.RepositionPanel();
             controller.Settings.Left = Left; controller.Settings.Top = Top; controller.SaveSettings();
+            RequestFlip(IsMouseOver);
         }
         else if (openOnClick)
-        {
-            if (showingBack && morePillPos is { } p && p.X >= -4 && p.Y >= -4 && p.X <= MorePill.ActualWidth + 4 && p.Y <= MorePill.ActualHeight + 4)
-                controller.ToggleDetails();
-            else
-                FlipCoin();
-        }
+            controller.ToggleDetails();
     }
     private void RightClickOpenDetails(object sender, MouseButtonEventArgs e) { e.Handled = true; controller.ToggleDetails(); }
-    // Keyboard and accessibility activation flips the coin.
-    private void OpenDetails(object sender, RoutedEventArgs e) => FlipCoin();
+    // Keyboard and accessibility activation opens details.
+    private void OpenDetails(object sender, RoutedEventArgs e) => controller.ToggleDetails();
     [StructLayout(LayoutKind.Sequential)] private struct NativeRect { public int Left, Top, Right, Bottom; }
     [DllImport("user32.dll")] [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool GetWindowRect(IntPtr handle, out NativeRect rectangle);
