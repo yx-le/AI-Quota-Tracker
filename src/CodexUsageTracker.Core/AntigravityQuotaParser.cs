@@ -67,6 +67,7 @@ public static class AntigravityQuotaParser
                 if (weekly && week is null) week = Window(any, WeeklyMinutes, entry.AnyReset);
                 else if (!weekly && five is null) five = Window(any, FiveHourMinutes, entry.AnyReset);
             }
+            if (week is not null && week.RemainingPercent <= 0) five = null;
             var snapshot = new AntigravityPoolSnapshot(id, AntigravityPools.DisplayName(id), five, week);
             if (snapshot.HasData) list.Add(snapshot);
         }
@@ -102,6 +103,7 @@ public static class AntigravityQuotaParser
     private static void AddBucket(Dictionary<string, Entry> pools, string pool, JsonElement bucket, DateTimeOffset now, string tag)
     {
         if (bucket.ValueKind != JsonValueKind.Object) return;
+        if (bucket.TryGetProperty("disabled", out var dis) && dis.ValueKind == JsonValueKind.True) return;
         var reset = ParseReset(bucket, now);
         double value;
         if (bucket.TryGetProperty("remainingFraction", out var fraction) || bucket.TryGetProperty("remaining_fraction", out fraction))

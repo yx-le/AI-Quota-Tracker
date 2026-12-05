@@ -6,6 +6,7 @@ namespace CodexUsageTracker.App;
 public partial class SettingsPage : UserControl
 {
     private readonly TrackerController controller;
+    private bool updatingControls;
     public SettingsPage(TrackerController controller)
     {
         InitializeComponent(); this.controller = controller;
@@ -16,9 +17,15 @@ public partial class SettingsPage : UserControl
         ThemeChoice.SelectedIndex = settings.Theme == "Light" ? 1 : settings.Theme == "Dark" ? 2 : 0;
         Executable.Text = settings.CodexExecutable;
         EdgeEnabled.IsChecked = settings.EdgeBar;
+        MonitorCodex.IsChecked = settings.MonitorCodex;
         MonitorGeminiApp.IsChecked = settings.MonitorGeminiApp;
         MonitorAg.IsChecked = settings.MonitorAntigravity;
-        ProviderChoice.SelectedIndex = settings.ActiveProvider switch { "GeminiApp" => 1, "Gemini" => 2, "ClaudeGpt" => 3, _ => 0 };
+        EnableAuto.IsChecked = settings.EnableAutoProvider;
+        AutoProviderOption.Visibility = settings.EnableAutoProvider ? Visibility.Visible : Visibility.Collapsed;
+        var active = !settings.EnableAutoProvider && settings.ActiveProvider == "Auto"
+            ? (TrackerSettings.NormalizeCardOrder(settings.CardOrder).FirstOrDefault(settings.IsProviderEnabled) ?? "Codex")
+            : settings.ActiveProvider;
+        ProviderChoice.SelectedIndex = active switch { "GeminiApp" => 1, "Gemini" => 2, "ClaudeGpt" => 3, "Auto" => 4, _ => 0 };
         RefreshGeminiConnection();
         RefreshAntigravityConnection();
         CircleTransparency.Value = settings.CircleTransparency;
@@ -27,10 +34,10 @@ public partial class SettingsPage : UserControl
         UpdateTransparencyLabels();
         // Subscribe after initialization: populating controls must never overwrite
         // the preferences loaded from disk with XAML defaults.
-        foreach (var checkbox in new[] { OnlyRunning, Floating, EdgeEnabled, Alerts, MonitorGeminiApp, MonitorAg })
+        foreach (var checkbox in new[] { OnlyRunning, Floating, EdgeEnabled, Alerts, MonitorCodex, MonitorGeminiApp, MonitorAg, EnableAuto })
             checkbox.Click += (_, _) => SaveDisplayPreferences();
         ThemeChoice.SelectionChanged += (_, _) => SaveDisplayPreferences();
-        ProviderChoice.SelectionChanged += (_, _) => SaveDisplayPreferences();
+        ProviderChoice.SelectionChanged += (_, _) => { if (!updatingControls) SaveDisplayPreferences(); };
         foreach (var slider in new[] { CircleTransparency, EdgeTransparency, PanelTransparency })
             slider.ValueChanged += (_, _) => { UpdateTransparencyLabels(); SaveDisplayPreferences(); };
         Warning.TextChanged += (_, _) => SaveAdvancedPreferences();
@@ -54,8 +61,15 @@ public partial class SettingsPage : UserControl
 
     private void Browse(object sender, RoutedEventArgs e)
     {
-        var dialog = new OpenFileDialog { Filter = "Codex executable (codex.exe)|codex.exe", CheckFileExists = true };
-        if (dialog.ShowDialog(Window.GetWindow(this)) == true) Executable.Text = dialog.FileName;
+        var owner = Window.GetWindow(this);
+        var details = owner as DetailsWindow;
+        if (details is not null) details.SuppressAutoHide = true;
+        try
+        {
+            var dialog = new OpenFileDialog { Filter = "Codex executable (codex.exe)|codex.exe", CheckFileExists = true };
+            if (dialog.ShowDialog(owner) == true) Executable.Text = dialog.FileName;
+        }
+        finally { if (details is not null) details.SuppressAutoHide = false; }
     }
     private void Save(object sender, RoutedEventArgs e)
     {
@@ -68,9 +82,19 @@ public partial class SettingsPage : UserControl
         settings.OnlyWhileCodexRunning = OnlyRunning.IsChecked == true;
         settings.FloatingWidget = Floating.IsChecked == true;
         settings.AlertsEnabled = Alerts.IsChecked == true;
+        settings.MonitorCodex = MonitorCodex.IsChecked == true;
         settings.MonitorGeminiApp = MonitorGeminiApp.IsChecked == true;
         settings.MonitorAntigravity = MonitorAg.IsChecked == true;
-        settings.ActiveProvider = ProviderChoice.SelectedIndex switch { 1 => "GeminiApp", 2 => "Gemini", 3 => "ClaudeGpt", _ => "Codex" };
+        settings.EnableAutoProvider = EnableAuto.IsChecked == true;
+        AutoProviderOption.Visibility = settings.EnableAutoProvider ? Visibility.Visible : Visibility.Collapsed;
+        if (!settings.EnableAutoProvider && ProviderChoice.SelectedIndex == 4)
+        {
+            var fallback = TrackerSettings.NormalizeCardOrder(settings.CardOrder).FirstOrDefault(settings.IsProviderEnabled) ?? "Codex";
+            updatingControls = true;
+            try { ProviderChoice.SelectedIndex = fallback switch { "GeminiApp" => 1, "Gemini" => 2, "ClaudeGpt" => 3, _ => 0 }; }
+            finally { updatingControls = false; }
+        }
+        settings.ActiveProvider = ProviderChoice.SelectedIndex switch { 1 => "GeminiApp", 2 => "Gemini", 3 => "ClaudeGpt", 4 => "Auto", _ => "Codex" };
         settings.Theme = ((ComboBoxItem)ThemeChoice.SelectedItem).Content.ToString()!;
         settings.CircleTransparency = (int)CircleTransparency.Value;
         settings.EdgeTransparency = (int)EdgeTransparency.Value;
@@ -113,11 +137,14 @@ public partial class SettingsPage : UserControl
         GeminiNotice.Text = "Signed out. Private Gemini browser session cleared.";
         RefreshGeminiConnection();
     }
+    private void OnExpanderToggled(object sender, RoutedEventArgs e) => Dispatcher.BeginInvoke(() => controller.RepositionPanel());
     private void RefreshAntigravityConnection()
     {
-        AgConnection.Text = controller.AntigravitySignedIn
-            ? (controller.AntigravityEmail.Length > 0 ? "Signed in as " + controller.AntigravityEmail : "Signed in with Google")
-            : "Not signed in · local Antigravity only";
+        var cliFound = controller.AntigravityCliPath is not null;
+        var oauthStatus = controller.AntigravitySignedIn
+            ? (controller.AntigravityEmail.Length > 0 ? $" · Google fallback: {controller.AntigravityEmail}" : " · Google fallback signed in")
+            : "";
+        AgConnection.Text = (cliFound ? "agy CLI detected" : "agy CLI not found (run agy once to sign in)") + oauthStatus;
         AgSignOutButton.IsEnabled = controller.AntigravitySignedIn;
     }
     private async void SignInAntigravity(object sender, RoutedEventArgs e)

@@ -28,74 +28,177 @@
             <Grid Margin="0,0,0,7">
               <TextBlock Text="Quota remaining" FontSize="19" FontWeight="SemiBold" VerticalAlignment="Center"/>
               <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
-                <Button Content="{Binding CompactModeLabel}" Visibility="{Binding SwitcherVisibility}" Click="CycleProvider" Padding="9,4" Margin="0,0,6,0" FontSize="10" ToolTip="Click to cycle Codex, Gemini App, AG Gemini, Claude &amp; GPT" AutomationProperties.Name="Choose which quota compact displays show"/>
-                <Button Content="↻" IsEnabled="{Binding CanRefresh}" ToolTip="{Binding RefreshLabel}" AutomationProperties.Name="Refresh quota" Click="Refresh" Width="26" Height="26" Padding="0" FontSize="15" Background="{DynamicResource CardBrush}"/>
+                <Button Content="{Binding PanelModeLabel}" Visibility="{Binding SwitcherVisibility}" Click="CycleProvider" Padding="9,4" Margin="0,0,6,0" FontSize="10" ToolTip="Click to cycle Codex, Gemini App, AG Gemini, Claude &amp; GPT, and Auto (lowest)" AutomationProperties.Name="Choose which quota compact displays show"/>
+                <Button IsEnabled="{Binding CanRefresh}" ToolTip="{Binding RefreshLabel}" AutomationProperties.Name="Refresh quota" Click="Refresh" Width="26" Height="26" Padding="0" Background="{DynamicResource CardBrush}">
+                  <TextBlock Text="↻" FontSize="15" HorizontalAlignment="Center" VerticalAlignment="Center" RenderTransformOrigin="0.5,0.5">
+                    <TextBlock.RenderTransform><RotateTransform Angle="0"/></TextBlock.RenderTransform>
+                    <TextBlock.Style>
+                      <Style TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+                        <Style.Triggers>
+                          <DataTrigger Binding="{Binding Busy}" Value="True">
+                            <DataTrigger.EnterActions>
+                              <BeginStoryboard x:Name="SpinRefresh">
+                                <Storyboard RepeatBehavior="Forever">
+                                  <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(RotateTransform.Angle)" From="0" To="360" Duration="0:0:0.85"/>
+                                </Storyboard>
+                              </BeginStoryboard>
+                            </DataTrigger.EnterActions>
+                            <DataTrigger.ExitActions>
+                              <StopStoryboard BeginStoryboardName="SpinRefresh"/>
+                            </DataTrigger.ExitActions>
+                          </DataTrigger>
+                        </Style.Triggers>
+                      </Style>
+                    </TextBlock.Style>
+                  </TextBlock>
+                </Button>
               </StackPanel>
             </Grid>
 
-            <!-- Codex -->
-            <Border Background="{DynamicResource CardBrush}" CornerRadius="14" Padding="12,8" Margin="0,0,0,7" ToolTip="{Binding SourceDetail}">
-              <StackPanel>
-                <Grid Margin="0,0,0,4">
-                  <TextBlock Text="CODEX" FontSize="10" FontWeight="SemiBold" Foreground="{DynamicResource MutedBrush}"/>
-                  <TextBlock Text="{Binding CodexStatus}" FontSize="10" FontWeight="SemiBold" Foreground="{Binding CodexStatusBrush}" HorizontalAlignment="Right"/>
-                </Grid>
-                <Grid>
-                  <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="12"/><ColumnDefinition/></Grid.ColumnDefinitions>
-                  <StackPanel><TextBlock Text="5-hour" FontSize="10" Foreground="{DynamicResource MutedBrush}"/><ContentControl Content="{Binding CodexFive}"/></StackPanel>
-                  <StackPanel Grid.Column="2"><TextBlock Text="Weekly" FontSize="10" Foreground="{DynamicResource MutedBrush}"/><ContentControl Content="{Binding CodexWeek}"/></StackPanel>
-                </Grid>
-                <TextBlock Text="{Binding CodexLastUpdated}" FontSize="9" Foreground="{DynamicResource MutedBrush}" Margin="0,4,0,0"/>
-              </StackPanel>
-            </Border>
-
-            <!-- Gemini App -->
-            <Border Visibility="{Binding GeminiAppVisibility}" Background="{DynamicResource CardBrush}" CornerRadius="14" Padding="12,8" Margin="0,0,0,7" ToolTip="{Binding GeminiAppSourceDetail}">
-              <StackPanel>
-                <Grid Margin="0,0,0,4">
-                  <TextBlock Text="GEMINI APP" FontSize="10" FontWeight="SemiBold" Foreground="{DynamicResource MutedBrush}"/>
-                  <TextBlock Text="{Binding GeminiAppStatus}" FontSize="10" FontWeight="SemiBold" Foreground="{Binding GeminiAppStatusBrush}" HorizontalAlignment="Right"/>
-                </Grid>
-                <Grid>
-                  <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="12"/><ColumnDefinition/></Grid.ColumnDefinitions>
-                  <StackPanel><TextBlock Text="5-hour" FontSize="10" Foreground="{DynamicResource MutedBrush}"/><ContentControl Content="{Binding GeminiAppFive}"/></StackPanel>
-                  <StackPanel Grid.Column="2"><TextBlock Text="Weekly" FontSize="10" Foreground="{DynamicResource MutedBrush}"/><ContentControl Content="{Binding GeminiAppWeek}"/></StackPanel>
-                </Grid>
-                <TextBlock Text="{Binding GeminiAppLastUpdated}" FontSize="9" Foreground="{DynamicResource MutedBrush}" Margin="0,4,0,0"/>
-              </StackPanel>
-            </Border>
-
-            <!-- Antigravity -->
-            <StackPanel Visibility="{Binding AntigravityVisibility}">
-              <Border Background="{DynamicResource CardBrush}" CornerRadius="14" Padding="12,8" Margin="0,0,0,7" ToolTip="{Binding AgSourceDetail}">
+            <StackPanel x:Name="CardsPanel">
+              <!-- Codex -->
+              <Border x:Name="CardCodex" Visibility="{Binding CodexCardVisibility}" Background="{DynamicResource CardBrush}" BorderThickness="1" BorderBrush="{Binding CodexCardBorder}" CornerRadius="14" Padding="12,8" Margin="0,0,0,7" Cursor="Hand" Tag="Codex" PreviewMouseLeftButtonDown="CardPointerDown" PreviewMouseMove="CardPointerMove" PreviewMouseLeftButtonUp="CardPointerUp" LostMouseCapture="CardLostCapture" ToolTip="{Binding SourceDetail}">
                 <StackPanel>
                   <Grid Margin="0,0,0,4">
-                    <TextBlock Text="ANTIGRAVITY · GEMINI" FontSize="10" FontWeight="SemiBold" Foreground="{DynamicResource MutedBrush}"/>
-                    <TextBlock Text="{Binding AgStatus}" FontSize="10" FontWeight="SemiBold" Foreground="{Binding AgGeminiStatusBrush}" HorizontalAlignment="Right"/>
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                      <TextBlock Text="⋮⋮" FontSize="9" Opacity="0.35" Margin="0,0,5,0" VerticalAlignment="Center" Cursor="SizeNS"/>
+                      <Viewbox Width="8.5" Height="8.5" Margin="0,0,5,0" VerticalAlignment="Center"><Canvas Width="16" Height="16"><Path Data="{Binding CodexGlyph}" Fill="{Binding CodexGlyphBrush}"/></Canvas></Viewbox>
+                      <TextBlock Text="CODEX" FontSize="10" FontWeight="SemiBold" Foreground="{DynamicResource MutedBrush}" VerticalAlignment="Center"/>
+                    </StackPanel>
+                    <TextBlock Text="{Binding CodexStatus}" FontSize="10" FontWeight="SemiBold" Foreground="{Binding CodexStatusBrush}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
                   </Grid>
                   <Grid>
                     <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="12"/><ColumnDefinition/></Grid.ColumnDefinitions>
-                    <StackPanel><TextBlock Text="5-hour" FontSize="10" Foreground="{DynamicResource MutedBrush}"/><ContentControl Content="{Binding AgGeminiFive}"/></StackPanel>
-                    <StackPanel Grid.Column="2"><TextBlock Text="Weekly" FontSize="10" Foreground="{DynamicResource MutedBrush}"/><ContentControl Content="{Binding AgGeminiWeek}"/></StackPanel>
+                    <StackPanel Visibility="{Binding CodexFiveVisibility}"><TextBlock Text="5-hour" FontSize="10" Foreground="{DynamicResource MutedBrush}"/><ContentControl Content="{Binding CodexFive}"/></StackPanel>
+                    <StackPanel>
+                      <StackPanel.Style>
+                        <Style TargetType="StackPanel">
+                          <Setter Property="Grid.Column" Value="2"/>
+                          <Setter Property="Grid.ColumnSpan" Value="1"/>
+                          <Style.Triggers>
+                            <DataTrigger Binding="{Binding CodexFiveVisibility}" Value="Collapsed">
+                              <Setter Property="Grid.Column" Value="0"/>
+                              <Setter Property="Grid.ColumnSpan" Value="3"/>
+                            </DataTrigger>
+                          </Style.Triggers>
+                        </Style>
+                      </StackPanel.Style>
+                      <TextBlock Text="Weekly" FontSize="10" Foreground="{DynamicResource MutedBrush}"/><ContentControl Content="{Binding CodexWeek}"/>
+                    </StackPanel>
+                  </Grid>
+                  <TextBlock Text="{Binding CodexLastUpdated}" FontSize="9" Foreground="{DynamicResource MutedBrush}" Margin="0,4,0,0"/>
+                </StackPanel>
+              </Border>
+
+              <!-- Gemini App -->
+              <Border x:Name="CardGeminiApp" Visibility="{Binding GeminiAppVisibility}" Background="{DynamicResource CardBrush}" BorderThickness="1" BorderBrush="{Binding GeminiAppCardBorder}" CornerRadius="14" Padding="12,8" Margin="0,0,0,7" Cursor="Hand" Tag="GeminiApp" PreviewMouseLeftButtonDown="CardPointerDown" PreviewMouseMove="CardPointerMove" PreviewMouseLeftButtonUp="CardPointerUp" LostMouseCapture="CardLostCapture" ToolTip="{Binding GeminiAppSourceDetail}">
+                <StackPanel>
+                  <Grid Margin="0,0,0,4">
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                      <TextBlock Text="⋮⋮" FontSize="9" Opacity="0.35" Margin="0,0,5,0" VerticalAlignment="Center" Cursor="SizeNS"/>
+                      <Viewbox Width="8.5" Height="8.5" Margin="0,0,5,0" VerticalAlignment="Center"><Canvas Width="16" Height="16"><Path Data="{Binding GeminiAppGlyph}" Fill="{Binding GeminiAppGlyphBrush}"/></Canvas></Viewbox>
+                      <TextBlock Text="GEMINI APP" FontSize="10" FontWeight="SemiBold" Foreground="{DynamicResource MutedBrush}" VerticalAlignment="Center"/>
+                    </StackPanel>
+                    <TextBlock Text="{Binding GeminiAppStatus}" FontSize="10" FontWeight="SemiBold" Foreground="{Binding GeminiAppStatusBrush}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                  </Grid>
+                  <Grid>
+                    <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="12"/><ColumnDefinition/></Grid.ColumnDefinitions>
+                    <StackPanel Visibility="{Binding GeminiAppFiveVisibility}"><TextBlock Text="5-hour" FontSize="10" Foreground="{DynamicResource MutedBrush}"/><ContentControl Content="{Binding GeminiAppFive}"/></StackPanel>
+                    <StackPanel>
+                      <StackPanel.Style>
+                        <Style TargetType="StackPanel">
+                          <Setter Property="Grid.Column" Value="2"/>
+                          <Setter Property="Grid.ColumnSpan" Value="1"/>
+                          <Style.Triggers>
+                            <DataTrigger Binding="{Binding GeminiAppFiveVisibility}" Value="Collapsed">
+                              <Setter Property="Grid.Column" Value="0"/>
+                              <Setter Property="Grid.ColumnSpan" Value="3"/>
+                            </DataTrigger>
+                          </Style.Triggers>
+                        </Style>
+                      </StackPanel.Style>
+                      <TextBlock Text="Weekly" FontSize="10" Foreground="{DynamicResource MutedBrush}"/><ContentControl Content="{Binding GeminiAppWeek}"/>
+                    </StackPanel>
+                  </Grid>
+                  <TextBlock Text="{Binding GeminiAppLastUpdated}" FontSize="9" Foreground="{DynamicResource MutedBrush}" Margin="0,4,0,0"/>
+                </StackPanel>
+              </Border>
+
+              <!-- Antigravity · Gemini -->
+              <Border x:Name="CardGemini" Visibility="{Binding AgGeminiCardVisibility}" Background="{DynamicResource CardBrush}" BorderThickness="1" BorderBrush="{Binding AgGeminiCardBorder}" CornerRadius="14" Padding="12,8" Margin="0,0,0,7" Cursor="Hand" Tag="Gemini" PreviewMouseLeftButtonDown="CardPointerDown" PreviewMouseMove="CardPointerMove" PreviewMouseLeftButtonUp="CardPointerUp" LostMouseCapture="CardLostCapture" ToolTip="{Binding AgSourceDetail}">
+                <StackPanel>
+                  <Grid Margin="0,0,0,4">
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                      <TextBlock Text="⋮⋮" FontSize="9" Opacity="0.35" Margin="0,0,5,0" VerticalAlignment="Center" Cursor="SizeNS"/>
+                      <Viewbox Width="8.5" Height="8.5" Margin="0,0,5,0" VerticalAlignment="Center"><Canvas Width="16" Height="16"><Path Data="{Binding AgGeminiGlyph}" Fill="{Binding AgGeminiGlyphBrush}"/></Canvas></Viewbox>
+                      <TextBlock Text="ANTIGRAVITY · GEMINI" FontSize="10" FontWeight="SemiBold" Foreground="{DynamicResource MutedBrush}" VerticalAlignment="Center"/>
+                    </StackPanel>
+                    <TextBlock Text="{Binding AgStatus}" FontSize="10" FontWeight="SemiBold" Foreground="{Binding AgGeminiStatusBrush}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                  </Grid>
+                  <Grid>
+                    <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="12"/><ColumnDefinition/></Grid.ColumnDefinitions>
+                    <StackPanel Visibility="{Binding AgGeminiFiveVisibility}"><TextBlock Text="5-hour" FontSize="10" Foreground="{DynamicResource MutedBrush}"/><ContentControl Content="{Binding AgGeminiFive}"/></StackPanel>
+                    <StackPanel>
+                      <StackPanel.Style>
+                        <Style TargetType="StackPanel">
+                          <Setter Property="Grid.Column" Value="2"/>
+                          <Setter Property="Grid.ColumnSpan" Value="1"/>
+                          <Style.Triggers>
+                            <DataTrigger Binding="{Binding AgGeminiFiveVisibility}" Value="Collapsed">
+                              <Setter Property="Grid.Column" Value="0"/>
+                              <Setter Property="Grid.ColumnSpan" Value="3"/>
+                            </DataTrigger>
+                          </Style.Triggers>
+                        </Style>
+                      </StackPanel.Style>
+                      <TextBlock Text="Weekly" FontSize="10" Foreground="{DynamicResource MutedBrush}"/><ContentControl Content="{Binding AgGeminiWeek}"/>
+                    </StackPanel>
                   </Grid>
                   <TextBlock Text="{Binding AgLastUpdated}" FontSize="9" Foreground="{DynamicResource MutedBrush}" Margin="0,4,0,0"/>
                 </StackPanel>
               </Border>
-              <Border Visibility="{Binding ClaudePoolVisibility}" Background="{DynamicResource CardBrush}" CornerRadius="14" Padding="12,8" Margin="0,0,0,4" ToolTip="{Binding AgSourceDetail}">
+
+              <!-- Antigravity · Claude & GPT -->
+              <Border x:Name="CardClaudeGpt" Visibility="{Binding AgClaudeCardVisibility}" Background="{DynamicResource CardBrush}" BorderThickness="1" BorderBrush="{Binding AgClaudeCardBorder}" CornerRadius="14" Padding="12,8" Margin="0,0,0,4" Cursor="Hand" Tag="ClaudeGpt" PreviewMouseLeftButtonDown="CardPointerDown" PreviewMouseMove="CardPointerMove" PreviewMouseLeftButtonUp="CardPointerUp" LostMouseCapture="CardLostCapture" ToolTip="{Binding AgSourceDetail}">
                 <StackPanel>
                   <Grid Margin="0,0,0,4">
-                    <TextBlock Text="ANTIGRAVITY · CLAUDE &amp; GPT" FontSize="10" FontWeight="SemiBold" Foreground="{DynamicResource MutedBrush}"/>
-                    <TextBlock Text="{Binding AgStatus}" FontSize="10" FontWeight="SemiBold" Foreground="{Binding AgClaudeStatusBrush}" HorizontalAlignment="Right"/>
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                      <TextBlock Text="⋮⋮" FontSize="9" Opacity="0.35" Margin="0,0,5,0" VerticalAlignment="Center" Cursor="SizeNS"/>
+                      <Viewbox Width="8.5" Height="8.5" Margin="0,0,5,0" VerticalAlignment="Center"><Canvas Width="16" Height="16"><Path Data="{Binding AgClaudeGlyph}" Fill="{Binding AgClaudeGlyphBrush}"/></Canvas></Viewbox>
+                      <TextBlock Text="ANTIGRAVITY · CLAUDE &amp; GPT" FontSize="10" FontWeight="SemiBold" Foreground="{DynamicResource MutedBrush}" VerticalAlignment="Center"/>
+                    </StackPanel>
+                    <TextBlock Text="{Binding AgStatus}" FontSize="10" FontWeight="SemiBold" Foreground="{Binding AgClaudeStatusBrush}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
                   </Grid>
                   <Grid>
                     <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="12"/><ColumnDefinition/></Grid.ColumnDefinitions>
-                    <StackPanel><TextBlock Text="5-hour" FontSize="10" Foreground="{DynamicResource MutedBrush}"/><ContentControl Content="{Binding AgClaudeFive}"/></StackPanel>
-                    <StackPanel Grid.Column="2"><TextBlock Text="Weekly" FontSize="10" Foreground="{DynamicResource MutedBrush}"/><ContentControl Content="{Binding AgClaudeWeek}"/></StackPanel>
+                    <StackPanel Visibility="{Binding AgClaudeFiveVisibility}"><TextBlock Text="5-hour" FontSize="10" Foreground="{DynamicResource MutedBrush}"/><ContentControl Content="{Binding AgClaudeFive}"/></StackPanel>
+                    <StackPanel>
+                      <StackPanel.Style>
+                        <Style TargetType="StackPanel">
+                          <Setter Property="Grid.Column" Value="2"/>
+                          <Setter Property="Grid.ColumnSpan" Value="1"/>
+                          <Style.Triggers>
+                            <DataTrigger Binding="{Binding AgClaudeFiveVisibility}" Value="Collapsed">
+                              <Setter Property="Grid.Column" Value="0"/>
+                              <Setter Property="Grid.ColumnSpan" Value="3"/>
+                            </DataTrigger>
+                          </Style.Triggers>
+                        </Style>
+                      </StackPanel.Style>
+                      <TextBlock Text="Weekly" FontSize="10" Foreground="{DynamicResource MutedBrush}"/><ContentControl Content="{Binding AgClaudeWeek}"/>
+                    </StackPanel>
                   </Grid>
                   <TextBlock Text="{Binding AgLastUpdated}" FontSize="9" Foreground="{DynamicResource MutedBrush}" Margin="0,4,0,0"/>
                 </StackPanel>
               </Border>
             </StackPanel>
+
+            <Border Visibility="{Binding EmptyQuotaVisibility}" Background="{DynamicResource CardBrush}" CornerRadius="14" Padding="14,12" Margin="0,0,0,4">
+              <StackPanel>
+                <TextBlock Text="{Binding EmptyQuotaTitle}" FontSize="13" FontWeight="SemiBold"/>
+                <TextBlock Text="{Binding EmptyQuotaDetail}" FontSize="11" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" Margin="0,4,0,0"/>
+              </StackPanel>
+            </Border>
           </StackPanel>
         </ScrollViewer>
         <Button Grid.Row="2" Content="Settings" Click="Settings" Margin="16,2,16,8"/>

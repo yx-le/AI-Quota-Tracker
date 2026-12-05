@@ -240,19 +240,42 @@ public sealed class AntigravityTests : IDisposable
     {
         var allEnabled = new TrackerSettings { MonitorGeminiApp = true, MonitorAntigravity = true, ActiveProvider = "Codex" };
         Assert.Equal("GeminiApp", allEnabled.CycleActiveProvider(1));
-        Assert.Equal("ClaudeGpt", allEnabled.CycleActiveProvider(-1));
+        Assert.Equal("Auto", allEnabled.CycleActiveProvider(-1));
 
         allEnabled.ActiveProvider = "ClaudeGpt";
-        Assert.Equal("Codex", allEnabled.CycleActiveProvider(1));
+        Assert.Equal("Auto", allEnabled.CycleActiveProvider(1));
         Assert.Equal("Gemini", allEnabled.CycleActiveProvider(-1));
+
+        allEnabled.ActiveProvider = "Auto";
+        Assert.Equal("Codex", allEnabled.CycleActiveProvider(1));
+        Assert.Equal("ClaudeGpt", allEnabled.CycleActiveProvider(-1));
 
         var noGeminiApp = new TrackerSettings { MonitorGeminiApp = false, MonitorAntigravity = true, ActiveProvider = "Codex" };
         Assert.Equal("Gemini", noGeminiApp.CycleActiveProvider(1));
-        Assert.Equal("ClaudeGpt", noGeminiApp.CycleActiveProvider(-1));
+        Assert.Equal("Auto", noGeminiApp.CycleActiveProvider(-1));
 
         var codexOnly = new TrackerSettings { MonitorGeminiApp = false, MonitorAntigravity = false, ActiveProvider = "Gemini" };
         Assert.Equal("Codex", codexOnly.CycleActiveProvider(1));
         Assert.Equal("Codex", codexOnly.CycleActiveProvider(-1));
+    }
+
+    [Fact]
+    public void SelectLowestProvider_PicksLowestValidRemainingAndIgnoresExpired()
+    {
+        var now = DateTimeOffset.UtcNow;
+        var codex = new UsageSnapshot(now, "Codex", new(30, 300, now.AddHours(2)), new(20, 10080, now.AddDays(3))); // min remaining 70%
+        var geminiApp = new UsageSnapshot(now, "Gemini App", new(85, 300, now.AddHours(2)), new(10, 10080, now.AddDays(3))); // min remaining 15%
+        var expiredLow = new UsageSnapshot(now, "Antigravity", new(99, 300, now.AddMinutes(-5)), new(40, 10080, now.AddDays(3))); // expired 1% ignored; weekly 60%
+
+        var chosen = TrackerSettings.SelectLowestProvider(new[] { ("Codex", codex), ("GeminiApp", geminiApp), ("Gemini", expiredLow) }, now);
+        Assert.Equal("GeminiApp", chosen);
+
+        var noneValid = TrackerSettings.SelectLowestProvider(new[]
+        {
+            ("Codex", UsageSnapshot.Unavailable(now)),
+            ("GeminiApp", new UsageSnapshot(now, "Gemini App", new(90, 300, now.AddMinutes(-1)), null))
+        }, now);
+        Assert.Equal("Codex", noneValid);
     }
 
     [Fact]
@@ -276,6 +299,121 @@ public sealed class AntigravityTests : IDisposable
         var (exitCode, stdout, _) = await HiddenProcessRunner.RunAsync("cmd.exe", new[] { "/c", "echo", "hidden-ok" }, CancellationToken.None);
         Assert.Equal(0, exitCode);
         Assert.Equal("hidden-ok", stdout.Trim());
+    }
+
+    [Fact]
+    public void CardOrder_NormalizesRoundTripsAndDrivesAvailabilityCycling()
+    {
+        Assert.Equal(new[] { "ClaudeGpt", "Codex", "GeminiApp", "Gemini" },
+            TrackerSettings.NormalizeCardOrder(new[] { "ClaudeGpt", "bogus", "Codex", "ClaudeGpt" }));
+        Assert.Equal(TrackerSettings.DefaultCardOrder, TrackerSettings.NormalizeCardOrder(null));
+
+        var settingsPath = Path.Combine(directory, "settings-order.json");
+        var saved = new TrackerSettings
+        {
+            CardOrder = new() { "Gemini", "ClaudeGpt", "Codex", "GeminiApp" },
+            ActiveProvider = "Gemini"
+        };
+        saved.Save(settingsPath);
+        var loaded = TrackerSettings.Load(settingsPath);
+        Assert.Equal(new[] { "Gemini", "ClaudeGpt", "Codex", "GeminiApp" }, loaded.CardOrder);
+
+        // Skips unreadable providers when availability predicate is supplied.
+        Assert.Equal("Codex", loaded.CycleActiveProvider(1, id => id is "Gemini" or "Codex"));
+        loaded.ActiveProvider = "Codex";
+        Assert.Equal("Auto", loaded.CycleActiveProvider(1, id => id is "Gemini" or "Codex"));
+
+        // Falls back to enabled order when no provider has readable quota yet.
+        loaded.ActiveProvider = "Gemini";
+        Assert.Equal("ClaudeGpt", loaded.CycleActiveProvider(1, _ => false));
+    }
+
+    [Fact]
+    public void AntigravityParser_DropsDisabledOrRedundantFiveHourWhenWeeklyExhausted()
+    {
+        var now = DateTimeOffset.UtcNow;
+        var livePayload = """
+            {
+              "command": {
+                "data": {
+                  "groups": [
+                    {
+                      "name": "Claude and GPT models",
+                      "buckets": [
+                        {"id": "3p-weekly", "window": "weekly", "remaining_fraction": 0, "reset_time": "2026-12-08T00:00:00Z"},
+                        {"id": "3p-5h", "window": "5h", "disabled": true, "remaining_fraction": 1}
+                      ]
+                    }
+                  ]
+                }
+              }
+            }
+            """;
+        using var doc1 = JsonDocument.Parse(livePayload);
+        var snap1 = AntigravityQuotaParser.Parse(doc1.RootElement, now, "Antigravity CLI");
+        var pool1 = snap1.Pool(AntigravityPools.ClaudeGpt)!;
+        Assert.NotNull(pool1.Weekly);
+        Assert.Equal(0, pool1.Weekly!.RemainingPercent);
+        Assert.Null(pool1.FiveHour);
+
+        var withoutDisabledFlag = """
+            {
+              "groups": [
+                {
+                  "name": "Gemini Models",
+                  "buckets": [
+                    {"id": "gemini-weekly", "window": "weekly", "remaining_fraction": 0, "reset_time": "2026-12-08T00:00:00Z"},
+                    {"id": "gemini-5h", "window": "5h", "remaining_fraction": 1}
+                  ]
+                }
+              ]
+            }
+            """;
+        using var doc2 = JsonDocument.Parse(withoutDisabledFlag);
+        var snap2 = AntigravityQuotaParser.Parse(doc2.RootElement, now, "Antigravity CLI");
+        var pool2 = snap2.Pool(AntigravityPools.Gemini)!;
+        Assert.Equal(0, pool2.Weekly!.RemainingPercent);
+        Assert.Null(pool2.FiveHour);
+    }
+
+    [Fact]
+    public void Settings_CanDisableCodexAndAutoLowestMode()
+    {
+        var settings = new TrackerSettings
+        {
+            MonitorCodex = false,
+            MonitorGeminiApp = true,
+            MonitorAntigravity = true,
+            EnableAutoProvider = false,
+            ActiveProvider = "GeminiApp"
+        };
+
+        Assert.False(settings.IsProviderEnabled("Codex"));
+        var visited = new List<string> { settings.ActiveProvider };
+        for (var i = 0; i < 4; i++)
+        {
+            settings.ActiveProvider = settings.CycleActiveProvider();
+            visited.Add(settings.ActiveProvider);
+        }
+
+        Assert.DoesNotContain("Codex", visited);
+        Assert.DoesNotContain("Auto", visited);
+        Assert.Equal(new[] { "GeminiApp", "Gemini", "ClaudeGpt", "GeminiApp", "Gemini" }, visited);
+
+        var path = Path.Combine(directory, "provider-toggle-settings.json");
+        var saved = new TrackerSettings
+        {
+            MonitorCodex = false,
+            MonitorGeminiApp = true,
+            MonitorAntigravity = true,
+            EnableAutoProvider = false,
+            ActiveProvider = "Auto"
+        };
+        saved.Save(path);
+        var loaded = TrackerSettings.Load(path);
+        Assert.False(loaded.MonitorCodex);
+        Assert.False(loaded.EnableAutoProvider);
+        Assert.Equal("GeminiApp", loaded.ActiveProvider);
     }
 
     public void Dispose() { if (Directory.Exists(directory)) Directory.Delete(directory, true); }

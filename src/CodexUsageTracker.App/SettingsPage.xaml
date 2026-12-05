@@ -57,19 +57,18 @@
               <TextBlock Text="Choose any combination of displays." Style="{StaticResource Caption}"/>
               <Border Style="{StaticResource Card}"><StackPanel>
                 <CheckBox x:Name="Floating" Content="Circle widget" Margin="0,0,0,0"/>
-                <TextBlock Text="Two quota rings in a movable circle. Click for details." Style="{StaticResource Caption}"/>
-              </StackPanel></Border>
-              <Border Style="{StaticResource Card}"><StackPanel>
-                <CheckBox x:Name="EdgeEnabled" Content="Slim edge bar" Margin="0,0,0,0"/>
-                <TextBlock Text="A quiet strip with both quotas. Drag to the top or sides; click for details." Style="{StaticResource Caption}"/>
+                <TextBlock Text="Slim rings + model glyph. Hover to flip, scroll to switch, click for details." Style="{StaticResource Caption}"/>
+                <CheckBox x:Name="EdgeEnabled" Content="Slim edge bar" Margin="0,10,0,0"/>
+                <TextBlock Text="Quiet strip with model glyph and quotas. Scroll to switch, drag to snap." Style="{StaticResource Caption}"/>
               </StackPanel></Border>
               <TextBlock Text="Providers" Style="{StaticResource SectionTitle}"/>
               <Border Style="{StaticResource Card}" Margin="0,8,0,0"><StackPanel>
+                <CheckBox x:Name="MonitorCodex" Content="Monitor Codex usage" Margin="0,0,0,6"/>
                 <CheckBox x:Name="MonitorGeminiApp" Content="Monitor Gemini App usage" Margin="0,0,0,6"/>
-                <CheckBox x:Name="MonitorAg" Content="Monitor Antigravity usage" Margin="0,0,0,0"/>
-                <TextBlock Text="Adds Gemini App and Antigravity to the details panel, tray and alerts." Style="{StaticResource Caption}"/>
-                <TextBlock Text="Circle, edge bar and tray show" Margin="0,12,0,0"/>
-                <ComboBox x:Name="ProviderChoice" SelectedIndex="0" Margin="0,8,0,0" AutomationProperties.Name="Provider shown by compact displays"><ComboBoxItem Content="Codex"/><ComboBoxItem Content="Gemini App"/><ComboBoxItem Content="AG Gemini"/><ComboBoxItem Content="Claude &amp; GPT"/></ComboBox>
+                <CheckBox x:Name="MonitorAg" Content="Monitor Antigravity usage" Margin="0,0,0,6"/>
+                <CheckBox x:Name="EnableAuto" Content="Enable Auto (lowest) mode" Margin="0,0,0,0"/>
+                <TextBlock Text="Circle, edge bar and tray show" Margin="0,10,0,0"/>
+                <ComboBox x:Name="ProviderChoice" SelectedIndex="0" Margin="0,6,0,0" AutomationProperties.Name="Provider shown by compact displays"><ComboBoxItem Content="Codex"/><ComboBoxItem Content="Gemini App"/><ComboBoxItem Content="AG Gemini"/><ComboBoxItem Content="Claude &amp; GPT"/><ComboBoxItem x:Name="AutoProviderOption" Content="Auto (lowest)"/></ComboBox>
               </StackPanel></Border>
               <TextBlock Text="Launch and visibility" Style="{StaticResource SectionTitle}"/>
               <Border Style="{StaticResource Card}" Margin="0,8,0,0"><StackPanel>
@@ -137,16 +136,20 @@
               <TextBlock Text="Antigravity" Style="{StaticResource SectionTitle}"/>
               <Border Style="{StaticResource Card}" Margin="0,8,0,0"><StackPanel>
                 <TextBlock x:Name="AgConnection" FontWeight="SemiBold" TextWrapping="Wrap"/>
-                <TextBlock Text="The running Antigravity app is read first. Sign in with Google to keep reading quota while Antigravity is closed." Style="{StaticResource Caption}"/>
-                <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
-                  <Button x:Name="AgSignInButton" Content="Sign in with Google" Click="SignInAntigravity"/>
-                  <Button x:Name="AgSignOutButton" Content="Sign out" Click="SignOutAntigravity" Margin="8,0,0,0"/>
-                </StackPanel>
-                <TextBlock x:Name="AgNotice" Style="{StaticResource Caption}" Margin="0,8,0,0"/>
-                <TextBlock Text="Custom OAuth client (optional)" Margin="0,16,0,0" FontWeight="SemiBold"/>
-                <TextBox x:Name="AgClientId" Margin="0,8,0,0" AutomationProperties.Name="Custom OAuth client ID"/>
-                <PasswordBox x:Name="AgClientSecret" Margin="0,8,0,0" AutomationProperties.Name="Custom OAuth client secret"/>
-                <TextBlock Text="Only needed if Google rejects the default client. Used when you sign in, then stored encrypted for your Windows account. Never written to settings." Style="{StaticResource Caption}"/>
+                <TextBlock Text="Reads quota silently via agy CLI inside a hidden desktop. Uses your existing agy sign-in." Style="{StaticResource Caption}"/>
+                <Expander Header="Legacy Google OAuth fallback (optional)" IsExpanded="False" Margin="0,10,0,0" Foreground="{DynamicResource MutedBrush}" FontSize="11" Expanded="OnExpanderToggled" Collapsed="OnExpanderToggled">
+                  <StackPanel Margin="0,8,0,0" TextElement.FontSize="13">
+                    <StackPanel Orientation="Horizontal">
+                      <Button x:Name="AgSignInButton" Content="Sign in with Google" Click="SignInAntigravity"/>
+                      <Button x:Name="AgSignOutButton" Content="Sign out" Click="SignOutAntigravity" Margin="8,0,0,0"/>
+                    </StackPanel>
+                    <TextBlock x:Name="AgNotice" Style="{StaticResource Caption}" Margin="0,8,0,0"/>
+                    <TextBlock Text="Custom OAuth client (optional)" Margin="0,12,0,0" FontWeight="SemiBold"/>
+                    <TextBox x:Name="AgClientId" Margin="0,8,0,0" AutomationProperties.Name="Custom OAuth client ID"/>
+                    <PasswordBox x:Name="AgClientSecret" Margin="0,8,0,0" AutomationProperties.Name="Custom OAuth client secret"/>
+                    <TextBlock Text="Only needed if Google rejects the default client. Used when you sign in, then stored encrypted for your Windows account. Never written to settings." Style="{StaticResource Caption}"/>
+                  </StackPanel>
+                </Expander>
               </StackPanel></Border>
             </StackPanel>
           </TabItem>

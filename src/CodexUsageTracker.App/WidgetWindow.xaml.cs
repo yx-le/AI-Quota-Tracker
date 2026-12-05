@@ -87,10 +87,18 @@ public partial class WidgetWindow : Window
         if (Math.Abs(wheelDelta) >= 120)
         {
             controller.CycleProvider(wheelDelta < 0 ? 1 : -1);
+            PulseGlyph();
             wheelDelta = 0;
         }
         handled = true;
         return IntPtr.Zero;
+    }
+    private void PulseGlyph()
+    {
+        var target = showingBack ? BackHeaderScale : FrontGlyphScale;
+        var pulse = new DoubleAnimation(1.28, 1.0, TimeSpan.FromMilliseconds(140)) { EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseOut } };
+        target.BeginAnimation(ScaleTransform.ScaleXProperty, pulse);
+        target.BeginAnimation(ScaleTransform.ScaleYProperty, pulse);
     }
     public void ClampPosition()
     {

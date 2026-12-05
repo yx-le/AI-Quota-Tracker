@@ -23,23 +23,74 @@ public sealed class TrackerSettings
     public string AntigravityExecutable { get; set; } = "";
     public string ActiveProvider { get; set; } = "Codex";
     public string AntigravityPool { get; set; } = "Auto";
+    public bool MonitorCodex { get; set; } = true;
     public bool MonitorAntigravity { get; set; } = true;
     public bool MonitorGeminiApp { get; set; } = true;
+    public bool EnableAutoProvider { get; set; } = true;
+    public List<string> CardOrder { get; set; } = new(DefaultCardOrder);
     public double? Left { get; set; }
     public double? Top { get; set; }
-    public TrackerSettings Copy() => (TrackerSettings)MemberwiseClone();
 
-    public string CycleActiveProvider(int step = 1)
+    public static readonly string[] DefaultCardOrder = { "Codex", "GeminiApp", "Gemini", "ClaudeGpt" };
+
+    public static List<string> NormalizeCardOrder(IEnumerable<string>? order)
     {
-        var enabled = new List<string> { "Codex" };
-        if (MonitorGeminiApp) enabled.Add("GeminiApp");
-        if (MonitorAntigravity) { enabled.Add("Gemini"); enabled.Add("ClaudeGpt"); }
-        if (enabled.Count <= 1) return "Codex";
+        var result = new List<string>(DefaultCardOrder.Length);
+        if (order is not null)
+            foreach (var item in order)
+                if (DefaultCardOrder.Contains(item, StringComparer.Ordinal) && !result.Contains(item, StringComparer.Ordinal))
+                    result.Add(item);
+        foreach (var fallback in DefaultCardOrder)
+            if (!result.Contains(fallback, StringComparer.Ordinal))
+                result.Add(fallback);
+        return result;
+    }
+
+    public bool IsProviderEnabled(string id) => (id == "Codex" && MonitorCodex) || (id == "GeminiApp" && MonitorGeminiApp) || (id is "Gemini" or "ClaudeGpt" && MonitorAntigravity);
+
+    public TrackerSettings Copy()
+    {
+        var copy = (TrackerSettings)MemberwiseClone();
+        copy.CardOrder = NormalizeCardOrder(CardOrder);
+        return copy;
+    }
+
+    public string CycleActiveProvider(int step = 1, Func<string, bool>? isAvailable = null)
+    {
+        var enabled = NormalizeCardOrder(CardOrder).Where(IsProviderEnabled).ToList();
+        if (isAvailable is not null)
+        {
+            var readable = enabled.Where(isAvailable).ToList();
+            if (readable.Count > 0) enabled = readable;
+        }
+        if (enabled.Count <= 1) return enabled.Count == 1 ? enabled[0] : "Codex";
+        if (EnableAutoProvider) enabled.Add("Auto");
         var current = enabled.IndexOf(ActiveProvider);
         if (current < 0) current = 0;
         var next = (current + step) % enabled.Count;
         if (next < 0) next += enabled.Count;
         return enabled[next];
+    }
+
+    public static string SelectLowestProvider(IReadOnlyList<(string Id, UsageSnapshot Snapshot)> candidates, DateTimeOffset now)
+    {
+        var fallback = candidates.Count > 0 ? candidates[0].Id : "Codex";
+        string? bestId = null;
+        var bestRemaining = double.PositiveInfinity;
+        foreach (var (id, snapshot) in candidates)
+        {
+            var lowest = double.PositiveInfinity;
+            if (snapshot.FiveHour is { } five && !five.HasExpired(now))
+                lowest = Math.Min(lowest, five.RemainingPercent);
+            if (snapshot.Weekly is { } week && !week.HasExpired(now))
+                lowest = Math.Min(lowest, week.RemainingPercent);
+            if (lowest < bestRemaining)
+            {
+                bestRemaining = lowest;
+                bestId = id;
+            }
+        }
+        return bestId ?? fallback;
     }
 
     public static TrackerSettings Load(string path) => Load(path, out _);
@@ -61,8 +112,11 @@ public sealed class TrackerSettings
             if (settings.Edge is not ("Top" or "Left" or "Right")) settings.Edge = "Top";
             if (settings.TrayQuota is not ("5-hour" or "Weekly")) settings.TrayQuota = "5-hour";
             if (settings.ActiveProvider == "Antigravity") settings.ActiveProvider = "Gemini";
-            if (settings.ActiveProvider is not ("Codex" or "GeminiApp" or "Gemini" or "ClaudeGpt")) settings.ActiveProvider = "Codex";
+            if (settings.ActiveProvider is not ("Codex" or "GeminiApp" or "Gemini" or "ClaudeGpt" or "Auto")) settings.ActiveProvider = "Codex";
             if (settings.AntigravityPool is not ("Auto" or "Gemini" or "ClaudeGpt")) settings.AntigravityPool = "Auto";
+            settings.CardOrder = NormalizeCardOrder(settings.CardOrder);
+            if (!settings.EnableAutoProvider && settings.ActiveProvider == "Auto")
+                settings.ActiveProvider = settings.CardOrder.FirstOrDefault(settings.IsProviderEnabled) ?? "Codex";
             settings.EdgeOffset = double.IsFinite(settings.EdgeOffset) ? Math.Clamp(settings.EdgeOffset, 0, 1) : 0.5;
             if (candidate != path) notice = "Preferences recovered from the last saved backup.";
             return settings;

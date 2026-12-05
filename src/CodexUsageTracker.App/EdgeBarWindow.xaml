@@ -2,10 +2,11 @@
   <Border x:Name="Surface" Background="{DynamicResource EdgeGlassBrush}" CornerRadius="6" Padding="6,4" MouseLeftButtonDown="MoveOrOpen" Cursor="Hand" AutomationProperties.Name="AI quota usage; scroll to switch provider, click for details, drag along screen edge">
     <Grid>
     <StackPanel x:Name="Quotas" Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
-      <Viewbox Width="8" Height="8" Margin="0,0,5,0" VerticalAlignment="Center" Visibility="{Binding SwitcherVisibility}">
+      <Viewbox Width="8" Height="8" Margin="0,0,5,0" VerticalAlignment="Center" Visibility="{Binding SwitcherVisibility}" RenderTransformOrigin="0.5,0.5">
+        <Viewbox.RenderTransform><ScaleTransform x:Name="TopGlyphScale" ScaleX="1" ScaleY="1"/></Viewbox.RenderTransform>
         <Canvas Width="16" Height="16"><Path Data="{Binding ProviderGlyph}" Fill="{Binding ProviderGlyphBrush}"/></Canvas>
       </Viewbox>
-      <StackPanel x:Name="FiveBlock" Width="60" Margin="0,0,10,0">
+      <StackPanel x:Name="FiveBlock" Width="60" Margin="0,0,10,0" Visibility="{Binding CompactFiveVisibility}">
         <TextBlock FontSize="11" HorizontalAlignment="Center"><Run Text="5h " FontSize="9"/><Run Text="{Binding FiveRemaining, Mode=OneWay}"/></TextBlock>
         <ProgressBar Height="2" Margin="0,2,0,0" Maximum="100" Value="{Binding FiveValue, Mode=OneWay}" Foreground="{Binding EdgeFiveBrush}" Background="{Binding FiveTrackBrush}" BorderThickness="0"/>
       </StackPanel>
@@ -15,14 +16,28 @@
       </StackPanel>
     </StackPanel>
     <StackPanel x:Name="SideQuotas" Visibility="Collapsed" VerticalAlignment="Center" HorizontalAlignment="Center" Width="24">
-      <Viewbox Width="8" Height="8" Margin="0,0,0,4" HorizontalAlignment="Center" Visibility="{Binding SwitcherVisibility}">
+      <Viewbox Width="8" Height="8" Margin="0,0,0,4" HorizontalAlignment="Center" Visibility="{Binding SwitcherVisibility}" RenderTransformOrigin="0.5,0.5">
+        <Viewbox.RenderTransform><ScaleTransform x:Name="SideGlyphScale" ScaleX="1" ScaleY="1"/></Viewbox.RenderTransform>
         <Canvas Width="16" Height="16"><Path Data="{Binding ProviderGlyph}" Fill="{Binding ProviderGlyphBrush}"/></Canvas>
       </Viewbox>
-      <TextBlock Text="5h" FontSize="9" Foreground="{Binding EdgeFiveBrush}" HorizontalAlignment="Center"/>
-      <Viewbox Height="18" StretchDirection="DownOnly"><TextBlock Text="{Binding FiveCompact}" FontFamily="Segoe UI" FontSize="14" FontWeight="SemiBold"/></Viewbox>
-      <TextBlock Text="{Binding FiveUnit}" FontSize="8" Foreground="{DynamicResource MutedBrush}" HorizontalAlignment="Center"/>
-      <ProgressBar Height="2" Margin="2,3,2,0" Maximum="100" Value="{Binding FiveValue, Mode=OneWay}" Foreground="{Binding EdgeFiveBrush}" Background="{Binding FiveTrackBrush}" BorderThickness="0"/>
-      <TextBlock Text="W" FontSize="9" Margin="0,8,0,0" Foreground="{Binding EdgeWeekBrush}" HorizontalAlignment="Center"/>
+      <StackPanel x:Name="SideFiveBlock" Visibility="{Binding CompactFiveVisibility}">
+        <TextBlock Text="5h" FontSize="9" Foreground="{Binding EdgeFiveBrush}" HorizontalAlignment="Center"/>
+        <Viewbox Height="18" StretchDirection="DownOnly"><TextBlock Text="{Binding FiveCompact}" FontFamily="Segoe UI" FontSize="14" FontWeight="SemiBold"/></Viewbox>
+        <TextBlock Text="{Binding FiveUnit}" FontSize="8" Foreground="{DynamicResource MutedBrush}" HorizontalAlignment="Center"/>
+        <ProgressBar Height="2" Margin="2,3,2,0" Maximum="100" Value="{Binding FiveValue, Mode=OneWay}" Foreground="{Binding EdgeFiveBrush}" Background="{Binding FiveTrackBrush}" BorderThickness="0"/>
+      </StackPanel>
+      <TextBlock Text="W" FontSize="9" Foreground="{Binding EdgeWeekBrush}" HorizontalAlignment="Center">
+        <TextBlock.Style>
+          <Style TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+            <Setter Property="Margin" Value="0,8,0,0"/>
+            <Style.Triggers>
+              <DataTrigger Binding="{Binding CompactFiveVisibility}" Value="Collapsed">
+                <Setter Property="Margin" Value="0"/>
+              </DataTrigger>
+            </Style.Triggers>
+          </Style>
+        </TextBlock.Style>
+      </TextBlock>
       <Viewbox Height="18" StretchDirection="DownOnly"><TextBlock Text="{Binding WeekCompact}" FontFamily="Segoe UI" FontSize="14" FontWeight="SemiBold"/></Viewbox>
       <TextBlock Text="{Binding WeekUnit}" FontSize="8" Foreground="{DynamicResource MutedBrush}" HorizontalAlignment="Center"/>
       <ProgressBar Height="2" Margin="2,3,2,0" Maximum="100" Value="{Binding WeekValue, Mode=OneWay}" Foreground="{Binding EdgeWeekBrush}" Background="{Binding WeekTrackBrush}" BorderThickness="0"/>
