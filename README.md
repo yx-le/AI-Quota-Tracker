@@ -15,7 +15,7 @@ Windows 10/11 x64 · C# / .NET 8 / WPF · Uses your existing Codex, Gemini App, 
 3. Find the circular tracker icon in the **system tray beside the clock**. Check Windows' overflow menu if it is hidden. Open **Settings → Display** to enable the circle, edge bar, or both.
 4. **Codex:** Open Codex and sign in normally. The tracker finds `codex.exe` automatically (or select it in **Settings → Advanced**).
 5. **Gemini App (optional):** Open **Settings → Advanced** and click **Sign in to Gemini App**. Sign in once inside the app-private Edge WebView2 window; the tracker reads `gemini.google.com/usage` using that isolated session. You can turn Gemini App monitoring on or off in **Settings → Display**.
-6. **Antigravity (optional):** Install the official Antigravity CLI (`irm https://antigravity.google/cli/install.ps1 | iex`) and run `agy` once to sign in. The tracker reads quota via `agy -p /usage --output-format json` without consuming model quota. You can turn Antigravity monitoring on or off in **Settings → Display**.
+6. **Antigravity (optional):** Install the official Antigravity CLI (`irm https://antigravity.google/cli/install.ps1 | iex`) and run `agy` once to sign in. The tracker reads quota via `agy -p /usage --output-format json` inside an isolated hidden desktop without consuming model quota. You can turn Antigravity monitoring on or off in **Settings → Display**. *(Tip on Windows 11: if `agy`'s periodic background updater flashes Windows Terminal every ~15 minutes, set **Windows Terminal → Settings → Startup → Default terminal application** to **Windows Console Host** to keep all background checks invisible.)*
 
 **Fresh installs start in the system tray**, with both floating displays off. Existing preferences are preserved. By default, enabled displays appear only while Codex or Antigravity is running.
 
@@ -88,7 +88,7 @@ Only preferences (plus the optional private Gemini WebView2 profile and DPAPI-pr
 
 ## Development
 
-The desktop app has **104 automated tests**, including Codex, Gemini App GraphQL, and Antigravity quota parsing, zero-epoch unused-bucket handling, bidirectional provider cycling, pool selection, reset handling, preference recovery, DPAPI token storage, alert deduplication, and centered panel placement. Builds and visual checks run on Windows 11 x64. Windows 10 is targeted but has not been tested on a separate machine; physical multi-monitor testing is also limited.
+The desktop app has **106 automated tests**, including Codex, Gemini App GraphQL, and Antigravity quota parsing, hidden-desktop CLI execution, zero-epoch unused-bucket handling, bidirectional provider cycling, pool selection, reset handling, preference recovery, DPAPI token storage, alert deduplication, and centered panel placement. Builds and visual checks run on Windows 11 x64. Windows 10 is targeted but has not been tested on a separate machine; physical multi-monitor testing is also limited.
 
 A background `codex.exe` or Antigravity process counts as running even when its main window is closed. Windows may suppress notification balloons. The tracker has no automatic updater.
 

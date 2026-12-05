@@ -17,7 +17,7 @@
 
 ### Antigravity (optional)
 
-- **Antigravity CLI:** Runs `agy -p /usage --output-format json` silently (`WindowStyle.Hidden`) to read **Gemini Models** and **Claude & GPT** pool percentages and reset timestamps without consuming model quota. Unused `1970-01-01T00:00:00Z` zero-epoch reset timestamps are treated as unavailable rather than expired.
+- **Antigravity CLI:** Runs `agy -p /usage --output-format json` silently (isolated hidden desktop + `CREATE_NO_WINDOW`) to read **Gemini Models** and **Claude & GPT** pool percentages and reset timestamps without consuming model quota. Unused `1970-01-01T00:00:00Z` zero-epoch reset timestamps are treated as unavailable rather than expired.
 - **Local / optional Google OAuth fallback:** If needed, falls back to local Antigravity status or optional user-configured OAuth tokens stored encrypted per-user via Windows DPAPI (never written in plaintext to `settings.json`).
 
 The multi-bucket response's `codex` entry takes precedence. Other model-specific buckets are not substituted. Durations must explicitly match 300 or 10,080 minutes; unsupported or missing durations remain N/A. Missing reset times remain unknown. A past reset becomes “Reset due · awaiting update,” not an assumed quota refill.

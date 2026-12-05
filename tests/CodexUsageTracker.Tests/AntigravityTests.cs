@@ -255,5 +255,28 @@ public sealed class AntigravityTests : IDisposable
         Assert.Equal("Codex", codexOnly.CycleActiveProvider(-1));
     }
 
+    [Fact]
+    public void AntigravityCliStartInfo_HidesConsoleWindow()
+    {
+        var start = AntigravityCliSource.BuildStartInfo("agy.exe");
+        Assert.False(start.UseShellExecute);
+        Assert.True(start.CreateNoWindow);
+        Assert.True(start.RedirectStandardInput);
+        Assert.True(start.RedirectStandardOutput);
+        Assert.True(start.RedirectStandardError);
+        Assert.Equal(new[] { "-p", "/usage", "--output-format", "json" }, start.ArgumentList);
+    }
+
+    [Fact]
+    public async Task HiddenProcessRunner_CapturesStdoutOnHiddenDesktop()
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        Assert.Equal("\"C:\\Program Files\\agy.exe\" -p /usage \"has space\"",
+            HiddenProcessRunner.BuildCommandLine(@"C:\Program Files\agy.exe", new[] { "-p", "/usage", "has space" }));
+        var (exitCode, stdout, _) = await HiddenProcessRunner.RunAsync("cmd.exe", new[] { "/c", "echo", "hidden-ok" }, CancellationToken.None);
+        Assert.Equal(0, exitCode);
+        Assert.Equal("hidden-ok", stdout.Trim());
+    }
+
     public void Dispose() { if (Directory.Exists(directory)) Directory.Delete(directory, true); }
 }
