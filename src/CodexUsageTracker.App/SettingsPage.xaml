@@ -4,19 +4,19 @@
   <UserControl.Resources>
     <Style x:Key="Caption" TargetType="TextBlock">
       <Setter Property="FontSize" Value="11"/><Setter Property="Foreground" Value="{DynamicResource MutedBrush}"/>
-      <Setter Property="TextWrapping" Value="Wrap"/><Setter Property="Margin" Value="0,4,0,0"/>
+      <Setter Property="TextWrapping" Value="Wrap"/><Setter Property="Margin" Value="0,3,0,0"/>
     </Style>
     <Style x:Key="SectionTitle" TargetType="TextBlock">
-      <Setter Property="FontSize" Value="18"/><Setter Property="FontWeight" Value="SemiBold"/>
-      <Setter Property="Margin" Value="0,18,0,4"/>
+      <Setter Property="FontSize" Value="13"/><Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="Margin" Value="0,14,0,2"/>
     </Style>
     <Style x:Key="Card" TargetType="Border">
-      <Setter Property="Background" Value="{DynamicResource CardBrush}"/><Setter Property="CornerRadius" Value="16"/>
-      <Setter Property="Padding" Value="16"/><Setter Property="Margin" Value="0,14,0,0"/>
+      <Setter Property="Background" Value="{DynamicResource CardBrush}"/><Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/><Setter Property="BorderThickness" Value="1"/><Setter Property="CornerRadius" Value="12"/>
+      <Setter Property="Padding" Value="14,12"/><Setter Property="Margin" Value="0,10,0,0"/>
     </Style>
     <Style TargetType="TabItem">
-      <Setter Property="Foreground" Value="{DynamicResource MutedBrush}"/>
-      <Setter Property="Padding" Value="10,12"/>
+      <Setter Property="Foreground" Value="{DynamicResource MutedBrush}"/><Setter Property="FontSize" Value="12.5"/>
+      <Setter Property="Padding" Value="10,9"/><Setter Property="Cursor" Value="Hand"/>
       <Setter Property="Template"><Setter.Value>
         <ControlTemplate TargetType="TabItem">
           <Border x:Name="Tab" BorderThickness="0,0,0,2" BorderBrush="Transparent" Background="Transparent" Padding="{TemplateBinding Padding}">
@@ -35,6 +35,7 @@
       <Setter Property="Template"><Setter.Value>
         <ControlTemplate TargetType="TabControl">
           <Grid><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+            <Border Grid.Row="0" VerticalAlignment="Bottom" Height="1" Background="{DynamicResource BorderBrush}" Opacity="0.45"/>
             <TabPanel IsItemsHost="True" KeyboardNavigation.TabIndex="0"/>
             <ContentPresenter Grid.Row="1" x:Name="PART_SelectedContentHost" ContentSource="SelectedContent"/>
           </Grid>
@@ -43,13 +44,13 @@
     </Style>
   </UserControl.Resources>
   <Grid>
-    <Grid.RowDefinitions><RowDefinition Height="52"/><RowDefinition/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+    <Grid.RowDefinitions><RowDefinition Height="48"/><RowDefinition/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
     <Grid Background="Transparent">
-      <TextBlock Text="Settings" Margin="22,0,0,0" VerticalAlignment="Center" FontSize="16" FontWeight="SemiBold"/>
-      <Button Content="← Back" Click="Cancel" AutomationProperties.Name="Back to usage" HorizontalAlignment="Right" Height="34" Margin="0,9,12,9" Background="Transparent"/>
+      <TextBlock Text="Settings" Margin="20,0,0,0" VerticalAlignment="Center" FontSize="16" FontWeight="SemiBold"/>
+      <Button Content="← Back" Click="Cancel" AutomationProperties.Name="Back to usage" HorizontalAlignment="Right" Height="32" Margin="0,8,12,8" Padding="10,4" Background="Transparent" BorderThickness="0" Foreground="{DynamicResource MutedBrush}"/>
     </Grid>
     <ScrollViewer x:Name="SettingsScroll" Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="0,0,7,0">
-      <StackPanel x:Name="SettingsContent" Margin="22,0,15,20">
+      <StackPanel x:Name="SettingsContent" Margin="20,0,13,18">
         <TabControl x:Name="Sections" SelectedIndex="0">
           <TabItem Header="Display">
             <StackPanel>
@@ -68,7 +69,7 @@
                 <CheckBox x:Name="MonitorAg" Content="Monitor Antigravity usage" Margin="0,0,0,6"/>
                 <CheckBox x:Name="EnableAuto" Content="Enable Auto (lowest) mode" Margin="0,0,0,0"/>
                 <TextBlock Text="Circle, edge bar and tray show" Margin="0,10,0,0"/>
-                <ComboBox x:Name="ProviderChoice" SelectedIndex="0" Margin="0,6,0,0" AutomationProperties.Name="Provider shown by compact displays"><ComboBoxItem Content="Codex"/><ComboBoxItem Content="Gemini App"/><ComboBoxItem Content="AG Gemini"/><ComboBoxItem Content="Claude &amp; GPT"/><ComboBoxItem x:Name="AutoProviderOption" Content="Auto (lowest)"/></ComboBox>
+                <ComboBox x:Name="ProviderChoice" SelectedIndex="0" Margin="0,6,0,0" AutomationProperties.Name="Provider shown by compact displays"><ComboBoxItem x:Name="CodexOption" Content="Codex"/><ComboBoxItem x:Name="GeminiAppOption" Content="Gemini App"/><ComboBoxItem x:Name="AgGeminiOption" Content="AG Gemini"/><ComboBoxItem x:Name="AgClaudeOption" Content="Claude &amp; GPT"/><ComboBoxItem x:Name="AutoProviderOption" Content="Auto (lowest)"/></ComboBox>
               </StackPanel></Border>
               <TextBlock Text="Launch and visibility" Style="{StaticResource SectionTitle}"/>
               <Border Style="{StaticResource Card}" Margin="0,8,0,0"><StackPanel>
@@ -156,9 +157,9 @@
         </TabControl>
       </StackPanel>
     </ScrollViewer>
-    <StackPanel Grid.Row="2" Margin="22,8,22,16">
-      <TextBlock x:Name="Validation" Text="Changes save automatically" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" FontSize="11" Margin="0,0,0,8"/>
-      <Button Click="Save" Background="{DynamicResource AccentBrush}" Foreground="{DynamicResource AccentTextBrush}" FontWeight="SemiBold"><TextBlock Text="Done" Foreground="{DynamicResource AccentTextBrush}"/></Button>
+    <StackPanel Grid.Row="2" Margin="20,6,20,14">
+      <TextBlock x:Name="Validation" Text="Changes save automatically" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" FontSize="11" Margin="0,0,0,7"/>
+      <Button Click="Save" Background="{DynamicResource AccentBrush}" Foreground="{DynamicResource AccentTextBrush}" BorderThickness="0" Padding="12,8" FontWeight="SemiBold"><TextBlock Text="Done" Foreground="{DynamicResource AccentTextBrush}"/></Button>
     </StackPanel>
   </Grid>
 </UserControl>

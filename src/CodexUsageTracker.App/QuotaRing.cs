@@ -30,7 +30,7 @@ public sealed class QuotaRing : FrameworkElement
         var progressPen = new Pen(brush, thickness) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round };
         if (stale) progressPen.DashStyle = new DashStyle(new double[] { 1, 1.5 }, 0);
         if (exhausted) { drawing.DrawEllipse(null, new Pen(brush, thickness), center, radius, radius); return; }
-        var trackPen = new Pen((Brush)FindResource("BorderBrush"), thickness);
+        var trackPen = new Pen((Brush)FindResource("TrackBrush"), thickness);
         if (stale) trackPen.DashStyle = progressPen.DashStyle;
         drawing.DrawEllipse(null, trackPen, center, radius, radius);
         if (percent <= 0) return;

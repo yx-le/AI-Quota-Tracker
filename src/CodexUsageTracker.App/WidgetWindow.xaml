@@ -7,6 +7,7 @@
       <Grid x:Name="CoinRoot" Width="92" Height="92" RenderTransformOrigin="0.5,0.5">
         <Grid.RenderTransform><ScaleTransform x:Name="CoinScale" ScaleX="1" ScaleY="1"/></Grid.RenderTransform>
         <Ellipse Fill="{DynamicResource CircleGlassBrush}"/>
+        <Ellipse Stroke="{DynamicResource BorderBrush}" StrokeThickness="0.75" Margin="0.5"/>
         <!-- Front face: dual rings, minimal model glyph, and color-matched 5h / weekly numbers -->
         <Grid x:Name="FrontFace">
           <local:QuotaRing x:Name="Ring" Five="{Binding FiveValue}" Week="{Binding WeekValue}" FiveBrush="{Binding FiveBrush}" WeekBrush="{Binding WeekBrush}" FiveStale="{Binding FiveStale}" WeekStale="{Binding WeekStale}" FiveExhausted="{Binding FiveExhausted}" WeekExhausted="{Binding WeekExhausted}" Margin="2"/>
@@ -21,7 +22,7 @@
         </Grid>
         <!-- Back face: glyph + provider name, reset countdowns, and a Details pill -->
         <Grid x:Name="BackFace" Visibility="Collapsed">
-          <Ellipse Margin="3" Stroke="{DynamicResource BorderBrush}" StrokeThickness="1"/>
+          <Ellipse Margin="3" Stroke="{DynamicResource BorderBrush}" StrokeThickness="1" Opacity="0.5"/>
           <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Width="66">
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,0,0,4" RenderTransformOrigin="0.5,0.5">
               <StackPanel.RenderTransform><ScaleTransform x:Name="BackHeaderScale" ScaleX="1" ScaleY="1"/></StackPanel.RenderTransform>

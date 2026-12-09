@@ -87,6 +87,16 @@ public sealed class TrackerViewModel : INotifyPropertyChanged
 
     public string CompactProviderBadge => ResolvedProvider switch { "GeminiApp" => "GA", "Gemini" => "GM", "ClaudeGpt" => "CL", _ => "CX" };
     public string CompactProviderTooltip => ResolvedProvider switch { "GeminiApp" => "Gemini App", "Gemini" => "Antigravity · Gemini", "ClaudeGpt" => "Antigravity · Claude & GPT", _ => "Codex" };
+    public string EdgeBarTooltip
+    {
+        get
+        {
+            var quota = CompactFiveVisibility == Visibility.Visible
+                ? $"5h {FiveRemaining} ({FiveResetCompact}) · Weekly {WeekRemaining} ({WeekResetCompact})"
+                : $"Weekly {WeekRemaining} ({WeekResetCompact})";
+            return $"{PanelModeLabel} · {quota}\nScroll to switch · Click for details · Drag to snap";
+        }
+    }
     public string CompactModeLabel => ResolvedProvider switch { "GeminiApp" => "Gemini App", "Gemini" => "AG Gemini", "ClaudeGpt" => "Claude & GPT", _ => "Codex" };
     public string PanelModeLabel => IsAutoMode ? $"Auto · {CompactModeLabel}" : CompactModeLabel;
     public string BackModeLabel => IsAutoMode ? "Auto · " + (ResolvedProvider switch { "GeminiApp" => "Gemini", "Gemini" => "AG", "ClaudeGpt" => "Claude", _ => "Codex" }) : CompactModeLabel;
@@ -94,7 +104,7 @@ public sealed class TrackerViewModel : INotifyPropertyChanged
     public Brush ProviderGlyphBrush => Resource(ResolvedProvider switch { "GeminiApp" => "ProviderGeminiAppBrush", "Gemini" => "ProviderAgGeminiBrush", "ClaudeGpt" => "ProviderAgClaudeBrush", _ => "ProviderCodexBrush" });
     public string ActiveProviderChoice => ResolvedProvider;
     public Visibility SwitcherVisibility => EnabledProviderCount > 1 ? Visibility.Visible : Visibility.Collapsed;
-    private Brush CardBorderFor(string id) => SwitcherVisibility == Visibility.Visible && ResolvedProvider == id ? Resource("AccentBrush") : Brushes.Transparent;
+    private Brush CardBorderFor(string id) => SwitcherVisibility == Visibility.Visible && ResolvedProvider == id ? Resource("ActiveCardBorderBrush") : Resource("BorderBrush");
     public Brush CodexCardBorder => CardBorderFor("Codex");
     public Brush GeminiAppCardBorder => CardBorderFor("GeminiApp");
     public Brush AgGeminiCardBorder => CardBorderFor("Gemini");

@@ -64,19 +64,20 @@ public partial class App : Application
     {
         var dark = IsDarkTheme(choice);
         var palette = dark
-            ? new[] { "#00111820", "#99141E28", "#E61A2631", "#CC283A47", "#D923313D", "#B53A4D5A", "#FFF7FAFC", "#FFEAF1F6", "#597B8D99", "#52637682", "#FF62E8C1", "#FF071A17", "#FFA8B7FF", "#FFFFB36B" }
-            : new[] { "#00F5F9FC", "#99EEF5F8", "#F7FFFFFF", "#CCFFFFFF", "#EFFFFFFF", "#E5DCEAF0", "#FF102938", "#FF213C4B", "#526F8795", "#426D8795", "#FF007F68", "#FFFFFFFF", "#FF515EBD", "#FFC56016" };
+            ? new[] { "#00111820", "#99131A22", "#E618212B", "#CC1E2934", "#D918222C", "#C22B3946", "#FFF1F5F8", "#FF9AAAB8", "#3D8FA3B2", "#476C7F8E", "#FF4EC5A2", "#FF091D18", "#FF93A5E6", "#FFE89F61" }
+            : new[] { "#00F5F9FC", "#99F2F5F8", "#F7FFFFFF", "#CCFFFFFF", "#F2F4F8FB", "#E6E3ECF1", "#FF162530", "#FF586C7B", "#385E7485", "#3B667D8E", "#FF167B66", "#FFFFFFFF", "#FF4D5BA8", "#FFB85A18" };
         var keys = new[] { "BackgroundBrush", "GlassBrush", "GlassStrongBrush", "CardBrush", "InputBrush", "ButtonHoverBrush", "TextBrush", "MutedBrush", "BorderBrush", "TrackBrush", "AccentBrush", "AccentTextBrush", "WeekBrush", "DangerBrush" };
         for (var i = 0; i < keys.Length; i++) Current.Resources[keys[i]] = new SolidColorBrush((Color)ColorConverter.ConvertFromString(palette[i]));
-        Current.Resources["WarningBrush"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString(dark ? "#FFC05C" : "#974B00"));
-        Current.Resources["CriticalBrush"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString(dark ? "#FF718C" : "#AE1638"));
-        Current.Resources["EdgeGlassBrush"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString(dark ? "#40141E28" : "#40FFFFFF"));
-        Current.Resources["EdgeFiveAccent"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString(dark ? "#79C8B6" : "#34786A"));
-        Current.Resources["EdgeWeekAccent"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString(dark ? "#A8ACD8" : "#656995"));
-        Current.Resources["ProviderCodexBrush"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString(dark ? "#D8E4EE" : "#253D4D"));
-        Current.Resources["ProviderGeminiAppBrush"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString(dark ? "#6BB8FF" : "#1A73E8"));
-        Current.Resources["ProviderAgGeminiBrush"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString(dark ? "#C49BFF" : "#7C3AED"));
-        Current.Resources["ProviderAgClaudeBrush"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString(dark ? "#F4A57C" : "#C85A28"));
+        Current.Resources["ActiveCardBorderBrush"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString(dark ? "#994EC5A2" : "#A6167B66"));
+        Current.Resources["WarningBrush"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString(dark ? "#FFE4A955" : "#FF995A10"));
+        Current.Resources["CriticalBrush"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString(dark ? "#FFE36D82" : "#FFB22442"));
+        Current.Resources["EdgeGlassBrush"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString(dark ? "#40131A22" : "#40FFFFFF"));
+        Current.Resources["EdgeFiveAccent"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString(dark ? "#FF6CBBA5" : "#FF2F7868"));
+        Current.Resources["EdgeWeekAccent"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString(dark ? "#FF9CA3CF" : "#FF5F689C"));
+        Current.Resources["ProviderCodexBrush"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString(dark ? "#FFCFDCE6" : "#FF2B4150"));
+        Current.Resources["ProviderGeminiAppBrush"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString(dark ? "#FF74B4F0" : "#FF256BC8"));
+        Current.Resources["ProviderAgGeminiBrush"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString(dark ? "#FFB496E8" : "#FF6E44C4"));
+        Current.Resources["ProviderAgClaudeBrush"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString(dark ? "#FFE39E7C" : "#FFB85B32"));
         settings ??= new TrackerSettings();
         void BackgroundAlpha(string key, double opacity)
         {

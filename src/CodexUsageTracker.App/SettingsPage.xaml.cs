@@ -21,11 +21,11 @@ public partial class SettingsPage : UserControl
         MonitorGeminiApp.IsChecked = settings.MonitorGeminiApp;
         MonitorAg.IsChecked = settings.MonitorAntigravity;
         EnableAuto.IsChecked = settings.EnableAutoProvider;
-        AutoProviderOption.Visibility = settings.EnableAutoProvider ? Visibility.Visible : Visibility.Collapsed;
         var active = !settings.EnableAutoProvider && settings.ActiveProvider == "Auto"
             ? (TrackerSettings.NormalizeCardOrder(settings.CardOrder).FirstOrDefault(settings.IsProviderEnabled) ?? "Codex")
             : settings.ActiveProvider;
         ProviderChoice.SelectedIndex = active switch { "GeminiApp" => 1, "Gemini" => 2, "ClaudeGpt" => 3, "Auto" => 4, _ => 0 };
+        SyncProviderChoices(settings);
         RefreshGeminiConnection();
         RefreshAntigravityConnection();
         CircleTransparency.Value = settings.CircleTransparency;
@@ -86,20 +86,38 @@ public partial class SettingsPage : UserControl
         settings.MonitorGeminiApp = MonitorGeminiApp.IsChecked == true;
         settings.MonitorAntigravity = MonitorAg.IsChecked == true;
         settings.EnableAutoProvider = EnableAuto.IsChecked == true;
-        AutoProviderOption.Visibility = settings.EnableAutoProvider ? Visibility.Visible : Visibility.Collapsed;
-        if (!settings.EnableAutoProvider && ProviderChoice.SelectedIndex == 4)
-        {
-            var fallback = TrackerSettings.NormalizeCardOrder(settings.CardOrder).FirstOrDefault(settings.IsProviderEnabled) ?? "Codex";
-            updatingControls = true;
-            try { ProviderChoice.SelectedIndex = fallback switch { "GeminiApp" => 1, "Gemini" => 2, "ClaudeGpt" => 3, _ => 0 }; }
-            finally { updatingControls = false; }
-        }
+        SyncProviderChoices(settings);
         settings.ActiveProvider = ProviderChoice.SelectedIndex switch { 1 => "GeminiApp", 2 => "Gemini", 3 => "ClaudeGpt", 4 => "Auto", _ => "Codex" };
         settings.Theme = ((ComboBoxItem)ThemeChoice.SelectedItem).Content.ToString()!;
         settings.CircleTransparency = (int)CircleTransparency.Value;
         settings.EdgeTransparency = (int)EdgeTransparency.Value;
         settings.PanelTransparency = (int)PanelTransparency.Value;
         return Persist(settings);
+    }
+    private void SyncProviderChoices(TrackerSettings settings)
+    {
+        var enabledCount = TrackerSettings.DefaultCardOrder.Count(settings.IsProviderEnabled);
+        CodexOption.Visibility = settings.MonitorCodex || enabledCount == 0 ? Visibility.Visible : Visibility.Collapsed;
+        GeminiAppOption.Visibility = settings.MonitorGeminiApp ? Visibility.Visible : Visibility.Collapsed;
+        AgGeminiOption.Visibility = settings.MonitorAntigravity ? Visibility.Visible : Visibility.Collapsed;
+        AgClaudeOption.Visibility = settings.MonitorAntigravity ? Visibility.Visible : Visibility.Collapsed;
+        AutoProviderOption.Visibility = settings.EnableAutoProvider && enabledCount > 1 ? Visibility.Visible : Visibility.Collapsed;
+        var selectedVisible = ProviderChoice.SelectedIndex switch
+        {
+            0 => CodexOption.Visibility == Visibility.Visible,
+            1 => GeminiAppOption.Visibility == Visibility.Visible,
+            2 => AgGeminiOption.Visibility == Visibility.Visible,
+            3 => AgClaudeOption.Visibility == Visibility.Visible,
+            4 => AutoProviderOption.Visibility == Visibility.Visible,
+            _ => false
+        };
+        if (!selectedVisible)
+        {
+            var fallback = TrackerSettings.NormalizeCardOrder(settings.CardOrder).FirstOrDefault(settings.IsProviderEnabled) ?? "Codex";
+            updatingControls = true;
+            try { ProviderChoice.SelectedIndex = fallback switch { "GeminiApp" => 1, "Gemini" => 2, "ClaudeGpt" => 3, _ => 0 }; }
+            finally { updatingControls = false; }
+        }
     }
     private bool SaveAdvancedPreferences()
     {
@@ -122,6 +140,9 @@ public partial class SettingsPage : UserControl
     {
         GeminiConnection.Text = controller.GeminiAppSignedIn ? "Signed in · Gemini App session active" : "Not signed in";
         GeminiSignOutButton.IsEnabled = controller.GeminiAppSignedIn;
+        var detail = controller.ViewModel.GeminiAppSourceDetail;
+        if (controller.GeminiAppSignedIn && GeminiNotice.Text.Length == 0 && detail.Length > 0 && detail != "Gemini App · current quota reading")
+            GeminiNotice.Text = detail;
     }
     private async void SignInGeminiApp(object sender, RoutedEventArgs e)
     {

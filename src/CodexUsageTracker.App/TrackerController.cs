@@ -144,7 +144,8 @@ public sealed class TrackerController : IDisposable
         UpdateTray();
         if (ViewModel.Busy) return;
         var now = DateTimeOffset.UtcNow;
-        var codexWant = Settings.MonitorCodex && (resetRefresh.ShouldRefresh(ViewModel.Snapshot, now)
+        var codexWant = Settings.MonitorCodex && (lastAttempt == DateTimeOffset.MinValue
+            || resetRefresh.ShouldRefresh(ViewModel.Snapshot, now)
             || (ViewModel.CodexRunning && (codexJustStarted || now - lastAttempt > TimeSpan.FromSeconds(60))));
         var agWant = false;
         if (Settings.MonitorAntigravity)
@@ -155,7 +156,7 @@ public sealed class TrackerController : IDisposable
             // Signed-in Google access lets the tracker read quota while Antigravity is closed, but only
             // when the user is actually looking at Antigravity (pinned display or open panel).
             var offline = ViewModel.AntigravitySignedIn && (Settings.ActiveProvider is "Gemini" or "ClaudeGpt" || details.IsVisible);
-            agWant = agReset || ((ViewModel.AntigravityRunning || offline) && (agJustStarted || now - lastAgAttempt > TimeSpan.FromSeconds(60)));
+            agWant = lastAgAttempt == DateTimeOffset.MinValue || agReset || ((ViewModel.AntigravityRunning || offline) && (agJustStarted || now - lastAgAttempt > TimeSpan.FromSeconds(60)));
         }
         var geminiWant = Settings.MonitorGeminiApp && geminiApp.IsConnected
             && (geminiAppReset.ShouldRefresh(ViewModel.GeminiAppSnapshot, now) || now - lastGeminiAttempt > TimeSpan.FromMinutes(2));
@@ -318,6 +319,15 @@ public sealed class TrackerController : IDisposable
             ViewModel.GeminiAppSignedIn = geminiApp.IsConnected;
             ViewModel.Notify();
             if (!window.Completed) return geminiApp.IsConnected ? "Gemini App session kept." : "Sign-in closed.";
+            if (window.CapturedSnapshot is { HasData: true } captured)
+            {
+                ViewModel.GeminiAppSnapshot = captured;
+                ViewModel.GeminiAppSourceDetail = "Gemini App · current quota reading";
+                lastGeminiAttempt = DateTimeOffset.UtcNow;
+                ViewModel.Notify(); UpdateTray();
+                return "Connected · Gemini App quota updated.";
+            }
+            for (var waited = 0; ViewModel.Busy && waited < 10000 && !disposed; waited += 150) await Task.Delay(150);
             await RefreshAsync(false, false, true);
             return ViewModel.GeminiAppSnapshot.HasData ? "Connected · Gemini App quota updated." : ViewModel.GeminiAppSourceDetail;
         }
@@ -433,7 +443,7 @@ public sealed class TrackerController : IDisposable
     public void ShowDetails()
     {
         details.ShowUsagePage();
-        PositionPanel(); details.Show(); PositionPanel(); details.Activate();
+        PositionPanel(); details.ShowWithFade(); PositionPanel(); details.Activate();
     }
     public void RepositionPanel() { if (details.IsVisible) PositionPanel(); }
     private void PositionPanel()
@@ -470,8 +480,13 @@ public sealed class TrackerController : IDisposable
         try { candidate.Save(settingsPath); }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         { error = "Settings could not be saved. Your edits are still here; check folder access and try again."; return false; }
+        var previous = Settings;
         Settings = candidate; ViewModel.Settings = candidate; PreferencesNotice = "";
         ApplyWindowSettings(); ViewModel.Notify(); UpdateTray();
+        var needCodex = !previous.MonitorCodex && candidate.MonitorCodex && !ViewModel.Snapshot.HasData;
+        var needAg = !previous.MonitorAntigravity && candidate.MonitorAntigravity && !ViewModel.AgSnapshot.HasData;
+        var needGemini = !previous.MonitorGeminiApp && candidate.MonitorGeminiApp && geminiApp.IsConnected && !ViewModel.GeminiAppSnapshot.HasData;
+        if (needCodex || needAg || needGemini) _ = RefreshAsync(needCodex, needAg, needGemini);
         error = ""; return true;
     }
     private void ApplyWindowSettings()

@@ -51,13 +51,18 @@ public partial class EdgeBarWindow : Window
         Quotas.Visibility = horizontal ? Visibility.Visible : Visibility.Collapsed;
         SideQuotas.Visibility = horizontal ? Visibility.Collapsed : Visibility.Visible;
         Quotas.Orientation = Orientation.Horizontal;
-        var showGlyph = settings.MonitorAntigravity || settings.MonitorGeminiApp;
+        var showGlyph = TrackerSettings.DefaultCardOrder.Count(settings.IsProviderEnabled) > 1;
         FiveBlock.Width = WeekBlock.Width = showGlyph ? 50 : 54;
         FiveBlock.Margin = new Thickness(0, 0, showGlyph ? 6 : 10, 0);
         var screen = Forms.Screen.AllScreens.FirstOrDefault(item => item.DeviceName == settings.EdgeMonitor) ?? Forms.Screen.PrimaryScreen!;
         var dpi = VisualTreeHelper.GetDpi(this); var area = screen.WorkingArea;
         var rect = EdgeBarPlacement.Place(new(area.Left / dpi.DpiScaleX, area.Top / dpi.DpiScaleY, area.Width / dpi.DpiScaleX, area.Height / dpi.DpiScaleY), settings.Edge, settings.EdgeOffset, Width, Height);
         Left = rect.Left; Top = rect.Top;
+    }
+    private void RightClickOpenDetails(object sender, MouseButtonEventArgs e)
+    {
+        e.Handled = true;
+        controller.ToggleEdgeDetails();
     }
     private void MoveOrOpen(object sender, MouseButtonEventArgs e)
     {

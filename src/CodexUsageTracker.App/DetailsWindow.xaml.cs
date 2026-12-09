@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Windows.Input;
+using System.Windows.Media.Animation;
 
 namespace CodexUsageTracker.App;
 
@@ -128,11 +129,40 @@ public partial class DetailsWindow : Window
             controller.SetActiveProvider(provider);
     }
     private void Collapse(object sender, RoutedEventArgs e) => Hide();
+    public void ShowWithFade()
+    {
+        BeginAnimation(OpacityProperty, null);
+        if (SuppressAutoHide)
+        {
+            Opacity = 1;
+            Show();
+            return;
+        }
+        Opacity = 0;
+        Show();
+        var fade = new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(120)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } };
+        BeginAnimation(OpacityProperty, fade);
+    }
 
     private void OnKeyDown(object sender, KeyEventArgs e)
     {
-        if (e.Key != Key.Escape) return;
-        if (SettingsHost.Visibility == Visibility.Visible) ShowUsagePage(); else Hide();
+        if (e.Key == Key.Escape)
+        {
+            if (SettingsHost.Visibility == Visibility.Visible) ShowUsagePage(); else Hide();
+            e.Handled = true;
+            return;
+        }
+        if ((e.Key == Key.F5 || (e.Key == Key.R && (Keyboard.Modifiers & ModifierKeys.Control) != 0)) && !IsSettingsPage)
+        {
+            _ = controller.RefreshAsync();
+            e.Handled = true;
+            return;
+        }
+        if (e.Key == Key.OemComma && (Keyboard.Modifiers & ModifierKeys.Control) != 0)
+        {
+            if (IsSettingsPage) ShowUsagePage(); else controller.ShowSettings();
+            e.Handled = true;
+        }
     }
     public bool IsSettingsPage => SettingsHost.Visibility == Visibility.Visible;
     public void ShowSettingsPage()
@@ -157,6 +187,6 @@ public partial class DetailsWindow : Window
         var content = IsSettingsPage && SettingsHost.Content is SettingsPage settings
             ? (FrameworkElement)settings.FindName("SettingsContent") : UsageContent;
         content.Measure(new Size(Math.Max(1, width - 7), double.PositiveInfinity));
-        return Math.Max(460, Math.Ceiling(content.DesiredSize.Height) + (IsSettingsPage ? 144 : 80));
+        return Math.Max(460, Math.Ceiling(content.DesiredSize.Height) + (IsSettingsPage ? 144 : 64));
     }
 }

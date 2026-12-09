@@ -377,6 +377,63 @@ public sealed class AntigravityTests : IDisposable
     }
 
     [Fact]
+    public void GeminiAppParser_HandlesValidationErrorAndMovedPools()
+    {
+        var now = DateTimeOffset.UtcNow;
+        var validation = """)]}'""" + "\n" + """[{"data":null,"errors":[{"message":"field does not exist: ViewerRpcs.getUserStatus","errorType":"VALIDATION_ERROR"}]}]""";
+        var (none, error) = GeminiAppQuotaParser.ParseText(validation, now);
+        Assert.False(none.HasData);
+        Assert.Equal("schema", error);
+
+        var moved = """[{"data":{"viewer":{"usageInfo":{"pools":[{"poolType":"GXU_FIVE_HOURLY","percentageUsed":0.25},{"poolType":"GXU_WEEKLY","percentageUsed":0.5}]}}}}]""";
+        var (snapshot, movedError) = GeminiAppQuotaParser.ParseText(moved, now);
+        Assert.Null(movedError);
+        Assert.Equal(75, snapshot.FiveHour!.RemainingPercent, 3);
+        Assert.Equal(50, snapshot.Weekly!.RemainingPercent, 3);
+    }
+
+    [Fact]
+    public void GeminiAppParser_ParsesRenderedUsagePageText()
+    {
+        var tz = TimeZoneInfo.CreateCustomTimeZone("UTC+8", TimeSpan.FromHours(8), "UTC+8", "UTC+8");
+        var now = new DateTimeOffset(2026, 12, 9, 17, 26, 0, TimeSpan.FromHours(8));
+        var page = """
+            Gemini
+            Usage limits
+            PRO
+
+            Updated just now
+
+            Current usage
+            info
+            4% used
+            Resets at 22:09
+            Weekly limit
+            Resets on 16 Dec at 14:09
+            0% used
+            Get 5x more usage with AI Ultra
+            """;
+
+        var (snap, err) = GeminiAppQuotaParser.ParsePageText(page, now, tz);
+        Assert.Null(err);
+        Assert.True(snap.HasData);
+        Assert.Equal(96, snap.FiveHour!.RemainingPercent, 3);
+        Assert.Equal(new DateTimeOffset(2026, 12, 9, 22, 9, 0, TimeSpan.FromHours(8)), snap.FiveHour.ResetsAt);
+        Assert.Equal(100, snap.Weekly!.RemainingPercent, 3);
+        Assert.Equal(new DateTimeOffset(2026, 12, 16, 14, 9, 0, TimeSpan.FromHours(8)), snap.Weekly.ResetsAt);
+
+        // US 12-hour format + year rollover
+        var lateDec = new DateTimeOffset(2026, 12, 29, 23, 30, 0, TimeSpan.FromHours(8));
+        var usPage = "Current usage\n35% used\nResets at 1:15 AM\nWeekly limit\nResets on Jan 5 at 2:09 PM\n100% used";
+        var (usSnap, usErr) = GeminiAppQuotaParser.ParsePageText(usPage, lateDec, tz);
+        Assert.Null(usErr);
+        Assert.Equal(65, usSnap.FiveHour!.RemainingPercent, 3);
+        Assert.Equal(new DateTimeOffset(2026, 12, 30, 1, 15, 0, TimeSpan.FromHours(8)), usSnap.FiveHour.ResetsAt);
+        Assert.Equal(0, usSnap.Weekly!.RemainingPercent, 3);
+        Assert.Equal(new DateTimeOffset(2027, 1, 5, 14, 9, 0, TimeSpan.FromHours(8)), usSnap.Weekly.ResetsAt);
+    }
+
+    [Fact]
     public void Settings_CanDisableCodexAndAutoLowestMode()
     {
         var settings = new TrackerSettings
