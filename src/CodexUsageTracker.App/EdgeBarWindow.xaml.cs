@@ -35,7 +35,7 @@ public partial class EdgeBarWindow : Window
         handled = true;
         return IntPtr.Zero;
     }
-    private void PulseGlyph()
+    public void PulseGlyph()
     {
         var target = Quotas.IsVisible ? TopGlyphScale : SideGlyphScale;
         var pulse = new DoubleAnimation(1.28, 1.0, TimeSpan.FromMilliseconds(140)) { EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseOut } };

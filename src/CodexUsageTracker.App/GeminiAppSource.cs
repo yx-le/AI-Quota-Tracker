@@ -60,7 +60,8 @@ public sealed class GeminiAppSource : IDisposable
     public async Task<CoreWebView2Environment> GetEnvironmentAsync()
     {
         Directory.CreateDirectory(profileDir);
-        environment ??= await CoreWebView2Environment.CreateAsync(null, profileDir);
+        var options = new CoreWebView2EnvironmentOptions("--disk-cache-size=1048576 --media-cache-size=1 --disable-background-networking");
+        environment ??= await CoreWebView2Environment.CreateAsync(null, profileDir, options);
         return environment;
     }
 
@@ -112,8 +113,13 @@ public sealed class GeminiAppSource : IDisposable
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException or InvalidOperationException or System.Runtime.InteropServices.COMException)
         {
-            ResetHiddenHost();
             return (null, "Gemini App check failed · open Settings → Advanced to reconnect.");
+        }
+        finally
+        {
+            // Tear down the hidden WebView2 and its msedgewebview2 processes between 2-minute polls;
+            // sign-in cookies remain persisted on disk inside GeminiWebView2.
+            ResetHiddenHost();
         }
     }
 

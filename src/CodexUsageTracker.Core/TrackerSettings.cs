@@ -27,6 +27,7 @@ public sealed class TrackerSettings
     public bool MonitorAntigravity { get; set; } = true;
     public bool MonitorGeminiApp { get; set; } = true;
     public bool EnableAutoProvider { get; set; } = true;
+    public bool FollowActiveWindow { get; set; } = true;
     public List<string> CardOrder { get; set; } = new(DefaultCardOrder);
     public double? Left { get; set; }
     public double? Top { get; set; }

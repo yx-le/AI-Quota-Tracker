@@ -12,6 +12,11 @@
     <!-- WPF owns the message loop and reads DPI awareness from the manifest; WinForms is tray-only. -->
     <NoWarn>$(NoWarn);WFAC010</NoWarn>
   </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)'=='Release'">
+    <DebugType>none</DebugType>
+    <DebugSymbols>false</DebugSymbols>
+    <AllowedReferenceRelatedFileExtensions>none</AllowedReferenceRelatedFileExtensions>
+  </PropertyGroup>
   <ItemGroup><ProjectReference Include="../CodexUsageTracker.Core/CodexUsageTracker.Core.csproj" /></ItemGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.2903.40" />

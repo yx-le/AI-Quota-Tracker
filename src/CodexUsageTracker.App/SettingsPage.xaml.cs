@@ -21,6 +21,7 @@ public partial class SettingsPage : UserControl
         MonitorGeminiApp.IsChecked = settings.MonitorGeminiApp;
         MonitorAg.IsChecked = settings.MonitorAntigravity;
         EnableAuto.IsChecked = settings.EnableAutoProvider;
+        FollowWindow.IsChecked = settings.FollowActiveWindow;
         var active = !settings.EnableAutoProvider && settings.ActiveProvider == "Auto"
             ? (TrackerSettings.NormalizeCardOrder(settings.CardOrder).FirstOrDefault(settings.IsProviderEnabled) ?? "Codex")
             : settings.ActiveProvider;
@@ -34,7 +35,7 @@ public partial class SettingsPage : UserControl
         UpdateTransparencyLabels();
         // Subscribe after initialization: populating controls must never overwrite
         // the preferences loaded from disk with XAML defaults.
-        foreach (var checkbox in new[] { OnlyRunning, Floating, EdgeEnabled, Alerts, MonitorCodex, MonitorGeminiApp, MonitorAg, EnableAuto })
+        foreach (var checkbox in new[] { OnlyRunning, Floating, EdgeEnabled, Alerts, MonitorCodex, MonitorGeminiApp, MonitorAg, EnableAuto, FollowWindow })
             checkbox.Click += (_, _) => SaveDisplayPreferences();
         ThemeChoice.SelectionChanged += (_, _) => SaveDisplayPreferences();
         ProviderChoice.SelectionChanged += (_, _) => { if (!updatingControls) SaveDisplayPreferences(); };
@@ -86,6 +87,7 @@ public partial class SettingsPage : UserControl
         settings.MonitorGeminiApp = MonitorGeminiApp.IsChecked == true;
         settings.MonitorAntigravity = MonitorAg.IsChecked == true;
         settings.EnableAutoProvider = EnableAuto.IsChecked == true;
+        settings.FollowActiveWindow = FollowWindow.IsChecked == true;
         SyncProviderChoices(settings);
         settings.ActiveProvider = ProviderChoice.SelectedIndex switch { 1 => "GeminiApp", 2 => "Gemini", 3 => "ClaudeGpt", 4 => "Auto", _ => "Codex" };
         settings.Theme = ((ComboBoxItem)ThemeChoice.SelectedItem).Content.ToString()!;

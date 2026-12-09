@@ -93,7 +93,7 @@ public partial class WidgetWindow : Window
         handled = true;
         return IntPtr.Zero;
     }
-    private void PulseGlyph()
+    public void PulseGlyph()
     {
         var target = showingBack ? BackHeaderScale : FrontGlyphScale;
         var pulse = new DoubleAnimation(1.28, 1.0, TimeSpan.FromMilliseconds(140)) { EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseOut } };

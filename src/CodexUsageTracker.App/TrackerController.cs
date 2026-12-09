@@ -35,6 +35,9 @@ public sealed class TrackerController : IDisposable
     private readonly Forms.ToolStripMenuItem trayEdge;
     private readonly Forms.NotifyIcon tray;
     private readonly DispatcherTimer timer;
+    private readonly DispatcherTimer focusTimer;
+    private readonly ForegroundWindowMonitor foregroundMonitor = new();
+    private readonly ForegroundFocusSwitch focusSwitch;
     private readonly Lazy<WidgetWindow> widgetWindow;
     private readonly Lazy<EdgeBarWindow> edgeWindow;
     private bool edgeAnchor;
@@ -66,6 +69,7 @@ public sealed class TrackerController : IDisposable
         edgeWindow = new(() => new EdgeBarWindow(this));
         // Prepare the panel before the first click; only optional displays are deferred.
         details = new DetailsWindow(this);
+        details.IsVisibleChanged += (_, _) => { if (!details.IsVisible) TrimWorkingSet(); };
         tray = new Forms.NotifyIcon { Text = "AI Quota Tracker", Visible = true, Icon = Drawing.SystemIcons.Information };
         var menu = new RoundedTrayMenu
         {
@@ -105,8 +109,14 @@ public sealed class TrackerController : IDisposable
         }
         menu.Opening += (_, _) => UpdateTrayMenu();
         tray.MouseClick += (_, e) => { if (e.Button == Forms.MouseButtons.Left) ToggleDetails(); };
+        var initialAg = Settings.ActiveProvider is "Gemini" or "ClaudeGpt"
+            ? Settings.ActiveProvider
+            : (TrackerSettings.NormalizeCardOrder(Settings.CardOrder).FirstOrDefault(id => id is "Gemini" or "ClaudeGpt") ?? "Gemini");
+        focusSwitch = new ForegroundFocusSwitch(initialAg);
         timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
         timer.Tick += OnTick;
+        focusTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
+        focusTimer.Tick += OnFocusTick;
         SystemEvents.UserPreferenceChanged += OnSystemPreferenceChanged;
         SystemEvents.DisplaySettingsChanged += OnDisplayChanged;
         UpdateTray();
@@ -114,7 +124,27 @@ public sealed class TrackerController : IDisposable
 
     public void Start()
     {
-        timer.Start(); OnTick(null, EventArgs.Empty);
+        timer.Start(); focusTimer.Start(); OnTick(null, EventArgs.Empty);
+    }
+
+    private void OnFocusTick(object? sender, EventArgs e)
+    {
+        if (disposed || !Settings.FollowActiveWindow) return;
+        var group = foregroundMonitor.ReadCurrentGroup();
+        var target = focusSwitch.OnWindowObserved(group, Settings, id =>
+            ViewModel.IsProviderReadable(id)
+            || (id == "Codex" && ViewModel.CodexRunning)
+            || (id is "Gemini" or "ClaudeGpt" && ViewModel.AntigravityRunning));
+        if (target is null || (Settings.ActiveProvider == target && ViewModel.ResolvedProvider == target)) return;
+        var prevResolved = ViewModel.ResolvedProvider;
+        Settings.ActiveProvider = target;
+        ViewModel.Notify();
+        UpdateTray();
+        if (ViewModel.ResolvedProvider != prevResolved)
+        {
+            if (widgetWindow.IsValueCreated && widget.IsVisible) widget.PulseGlyph();
+            if (edgeWindow.IsValueCreated && edgeBar.IsVisible) edgeBar.PulseGlyph();
+        }
     }
     private async void OnTick(object? sender, EventArgs e)
     {
@@ -206,7 +236,7 @@ public sealed class TrackerController : IDisposable
             UpdateTray();
         }
         catch (OperationCanceledException) when (lifetime.IsCancellationRequested) { }
-        finally { ViewModel.Busy = false; ViewModel.Notify(); }
+        finally { ViewModel.Busy = false; ViewModel.Notify(); TrimWorkingSet(); }
     }
 
     private Task<(UsageSnapshot, string)?> ReadCodexAsync(string settingsExecutable) => Task.Run<(UsageSnapshot, string)?>(async () =>
@@ -346,6 +376,7 @@ public sealed class TrackerController : IDisposable
     {
         if (provider is not ("Codex" or "GeminiApp" or "Gemini" or "ClaudeGpt" or "Auto")) return;
         if (provider == "Auto" && !Settings.EnableAutoProvider) return;
+        focusSwitch.RecordManualSelection(provider);
         var candidate = Settings.Copy(); candidate.ActiveProvider = provider;
         TrySaveSettings(candidate, out _);
     }
@@ -432,6 +463,12 @@ public sealed class TrackerController : IDisposable
         { menu.BackColor = TrayMenuRenderer.Background; menu.ForeColor = TrayMenuRenderer.Foreground; }
     }
     [DllImport("user32.dll")] [return: MarshalAs(UnmanagedType.Bool)] private static extern bool DestroyIcon(IntPtr handle);
+    [DllImport("kernel32.dll")] [return: MarshalAs(UnmanagedType.Bool)] private static extern bool SetProcessWorkingSetSize(IntPtr process, IntPtr min, IntPtr max);
+    private static void TrimWorkingSet()
+    {
+        try { SetProcessWorkingSetSize(Process.GetCurrentProcess().Handle, new IntPtr(-1), new IntPtr(-1)); }
+        catch (Exception e) when (e is InvalidOperationException or System.ComponentModel.Win32Exception) { }
+    }
     public void ToggleDetails(bool fromEdge = false)
     {
         edgeAnchor = fromEdge;
@@ -482,6 +519,7 @@ public sealed class TrackerController : IDisposable
         { error = "Settings could not be saved. Your edits are still here; check folder access and try again."; return false; }
         var previous = Settings;
         Settings = candidate; ViewModel.Settings = candidate; PreferencesNotice = "";
+        focusSwitch.RecordManualSelection(candidate.ActiveProvider);
         ApplyWindowSettings(); ViewModel.Notify(); UpdateTray();
         var needCodex = !previous.MonitorCodex && candidate.MonitorCodex && !ViewModel.Snapshot.HasData;
         var needAg = !previous.MonitorAntigravity && candidate.MonitorAntigravity && !ViewModel.AgSnapshot.HasData;
@@ -629,7 +667,7 @@ public sealed class TrackerController : IDisposable
 
     public void Dispose()
     {
-        if (disposed) return; disposed = true; lifetime.Cancel(); timer.Stop(); geminiApp.Dispose();
+        if (disposed) return; disposed = true; lifetime.Cancel(); timer.Stop(); focusTimer.Stop(); geminiApp.Dispose();
         SystemEvents.UserPreferenceChanged -= OnSystemPreferenceChanged; SystemEvents.DisplaySettingsChanged -= OnDisplayChanged;
         tray.Visible = false; tray.ContextMenuStrip?.Dispose(); tray.Dispose(); ownedIcon?.Dispose();
     }

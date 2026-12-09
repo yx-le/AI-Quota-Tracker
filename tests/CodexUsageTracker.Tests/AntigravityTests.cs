@@ -473,5 +473,38 @@ public sealed class AntigravityTests : IDisposable
         Assert.Equal("GeminiApp", loaded.ActiveProvider);
     }
 
+    [Fact]
+    public void ForegroundAppMatcher_ClassifiesAndSwitchesWithoutLocking()
+    {
+        Assert.Equal("Codex", ForegroundAppMatcher.Classify("ChatGPT", @"C:\Program Files\WindowsApps\OpenAI.Codex_26.1201\app\ChatGPT.exe", "ChatGPT"));
+        Assert.Equal("Antigravity", ForegroundAppMatcher.Classify("Antigravity", @"C:\Users\User\AppData\Local\Programs\Antigravity\Antigravity.exe", "AIQuotaTracker - Antigravity"));
+        Assert.Equal("Codex", ForegroundAppMatcher.Classify("WindowsTerminal", null, "Codex CLI"));
+        Assert.Equal("GeminiApp", ForegroundAppMatcher.Classify("chrome", null, "Google Gemini - Google Chrome"));
+        Assert.Equal("GeminiApp", ForegroundAppMatcher.Classify("Gemini", @"C:\Users\User\AppData\Local\Google\Gemini\app-1.26.0\Gemini.exe", "Gemini"));
+        Assert.Equal("Self", ForegroundAppMatcher.Classify("AIQuotaTracker", null, "AI Quota Tracker"));
+        Assert.Equal("Other", ForegroundAppMatcher.Classify("chrome", null, "Gemini API Documentation - Google Chrome"));
+
+        var settings = new TrackerSettings { MonitorCodex = true, MonitorAntigravity = true, MonitorGeminiApp = true, FollowActiveWindow = true };
+        var focus = new ForegroundFocusSwitch("Gemini");
+        bool Always(string _) => true;
+
+        Assert.Equal("Gemini", focus.OnWindowObserved("Antigravity", settings, Always));
+        // Staying on Antigravity (even after clicking tracker or switching manually) does not override.
+        focus.RecordManualSelection("ClaudeGpt");
+        Assert.Null(focus.OnWindowObserved("Self", settings, Always));
+        Assert.Null(focus.OnWindowObserved("Antigravity", settings, Always));
+
+        // Moving to Codex switches to Codex; returning to Antigravity restores last manual AG pool (ClaudeGpt).
+        Assert.Equal("Codex", focus.OnWindowObserved("Codex", settings, Always));
+        Assert.Equal("ClaudeGpt", focus.OnWindowObserved("Antigravity", settings, Always));
+
+        // Visiting an unrelated window leaves current provider alone.
+        Assert.Null(focus.OnWindowObserved("Other", settings, Always));
+
+        // Disabled setting suppresses all focus-driven switches.
+        settings.FollowActiveWindow = false;
+        Assert.Null(focus.OnWindowObserved("Codex", settings, Always));
+    }
+
     public void Dispose() { if (Directory.Exists(directory)) Directory.Delete(directory, true); }
 }
