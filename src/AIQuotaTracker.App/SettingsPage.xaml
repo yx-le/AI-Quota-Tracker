@@ -1,0 +1,166 @@
+<UserControl x:Class="AIQuotaTracker.App.SettingsPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Background="Transparent">
+  <UserControl.Resources>
+    <Style x:Key="Caption" TargetType="TextBlock">
+      <Setter Property="FontSize" Value="11"/><Setter Property="Foreground" Value="{DynamicResource MutedBrush}"/>
+      <Setter Property="TextWrapping" Value="Wrap"/><Setter Property="Margin" Value="0,3,0,0"/>
+    </Style>
+    <Style x:Key="SectionTitle" TargetType="TextBlock">
+      <Setter Property="FontSize" Value="13"/><Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="Margin" Value="0,12,0,2"/>
+    </Style>
+    <Style x:Key="Card" TargetType="Border">
+      <Setter Property="Background" Value="{DynamicResource CardBrush}"/><Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/><Setter Property="BorderThickness" Value="1"/><Setter Property="CornerRadius" Value="12"/>
+      <Setter Property="Padding" Value="14,12"/><Setter Property="Margin" Value="0,10,0,0"/>
+    </Style>
+    <Style TargetType="TabItem">
+      <Setter Property="Foreground" Value="{DynamicResource MutedBrush}"/><Setter Property="FontSize" Value="12.5"/>
+      <Setter Property="Padding" Value="10,9"/><Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="Template"><Setter.Value>
+        <ControlTemplate TargetType="TabItem">
+          <Border x:Name="Tab" BorderThickness="0,0,0,2" BorderBrush="Transparent" Background="Transparent" Padding="{TemplateBinding Padding}">
+            <ContentPresenter ContentSource="Header" HorizontalAlignment="Center"/>
+          </Border>
+          <ControlTemplate.Triggers>
+            <Trigger Property="IsSelected" Value="True"><Setter Property="Foreground" Value="{DynamicResource TextBrush}"/><Setter Property="FontWeight" Value="SemiBold"/><Setter TargetName="Tab" Property="BorderBrush" Value="{DynamicResource AccentBrush}"/></Trigger>
+            <Trigger Property="IsMouseOver" Value="True"><Setter Property="Foreground" Value="{DynamicResource TextBrush}"/></Trigger>
+            <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Tab" Property="Background" Value="{DynamicResource ButtonHoverBrush}"/></Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value></Setter>
+    </Style>
+    <Style TargetType="TabControl">
+      <Setter Property="Background" Value="Transparent"/><Setter Property="BorderThickness" Value="0"/>
+      <Setter Property="Template"><Setter.Value>
+        <ControlTemplate TargetType="TabControl">
+          <Grid><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+            <Border Grid.Row="0" VerticalAlignment="Bottom" Height="1" Background="{DynamicResource BorderBrush}" Opacity="0.45"/>
+            <TabPanel IsItemsHost="True" KeyboardNavigation.TabIndex="0"/>
+            <ContentPresenter Grid.Row="1" x:Name="PART_SelectedContentHost" ContentSource="SelectedContent"/>
+          </Grid>
+        </ControlTemplate>
+      </Setter.Value></Setter>
+    </Style>
+  </UserControl.Resources>
+  <Grid>
+    <Grid.RowDefinitions><RowDefinition Height="48"/><RowDefinition/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+    <Grid Background="Transparent">
+      <TextBlock Text="Settings" Margin="20,0,0,0" VerticalAlignment="Center" FontSize="16" FontWeight="SemiBold"/>
+      <Button Content="← Back" Click="Cancel" AutomationProperties.Name="Back to usage" HorizontalAlignment="Right" Height="32" Margin="0,8,12,8" Padding="10,4" Background="Transparent" BorderThickness="0" Foreground="{DynamicResource MutedBrush}"/>
+    </Grid>
+    <ScrollViewer x:Name="SettingsScroll" Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="0,0,7,0">
+      <StackPanel x:Name="SettingsContent" Margin="20,0,13,18">
+        <TabControl x:Name="Sections" SelectedIndex="0">
+          <TabItem Header="Display">
+            <StackPanel>
+              <TextBlock Text="Where usage appears" Style="{StaticResource SectionTitle}"/>
+              <TextBlock Text="Choose any combination of displays." Style="{StaticResource Caption}"/>
+              <Border Style="{StaticResource Card}"><StackPanel>
+                <CheckBox x:Name="Floating" Content="Circle widget" Margin="0,0,0,0"/>
+                <TextBlock Text="Slim rings + model glyph. Hover to flip, scroll to switch, click for details." Style="{StaticResource Caption}"/>
+                <CheckBox x:Name="EdgeEnabled" Content="Slim edge bar" Margin="0,10,0,0"/>
+                <TextBlock Text="Quiet strip with model glyph and quotas. Scroll to switch, drag to snap." Style="{StaticResource Caption}"/>
+              </StackPanel></Border>
+              <TextBlock Text="Providers" Style="{StaticResource SectionTitle}"/>
+              <Border Style="{StaticResource Card}" Margin="0,8,0,0"><StackPanel>
+                <CheckBox x:Name="MonitorCodex" Content="Monitor Codex usage" Margin="0,0,0,5"/>
+                <CheckBox x:Name="MonitorGeminiApp" Content="Monitor Gemini App usage" Margin="0,0,0,5"/>
+                <CheckBox x:Name="MonitorAg" Content="Monitor Antigravity usage" Margin="0,0,0,5"/>
+                <CheckBox x:Name="EnableAuto" Content="Enable Auto (lowest) mode" Margin="0,0,0,0"/>
+                <CheckBox x:Name="FollowWindow" Content="Auto-switch with active window" Margin="0,5,0,0"/>
+                <TextBlock Text="Circle, edge bar and tray show" Margin="0,10,0,0"/>
+                <ComboBox x:Name="ProviderChoice" SelectedIndex="0" Margin="0,6,0,0" AutomationProperties.Name="Provider shown by compact displays"><ComboBoxItem x:Name="CodexOption" Content="Codex"/><ComboBoxItem x:Name="GeminiAppOption" Content="Gemini App"/><ComboBoxItem x:Name="AgGeminiOption" Content="AG Gemini"/><ComboBoxItem x:Name="AgClaudeOption" Content="Claude &amp; GPT"/><ComboBoxItem x:Name="AutoProviderOption" Content="Auto (lowest)"/></ComboBox>
+              </StackPanel></Border>
+              <TextBlock Text="Launch and visibility" Style="{StaticResource SectionTitle}"/>
+              <Border Style="{StaticResource Card}" Margin="0,8,0,0"><StackPanel>
+                <CheckBox x:Name="Startup" Content="Automatically launch with Codex or Antigravity" Click="ChangeStartup" Margin="0,0,0,0"/>
+                <TextBlock Text="Starts a quiet watcher at Windows sign-in." Style="{StaticResource Caption}"/>
+                <CheckBox x:Name="OnlyRunning" Content="Show only while Codex or Antigravity is running" Margin="0,10,0,0"/>
+                <TextBlock Text="The tray icon remains available." Style="{StaticResource Caption}"/>
+              </StackPanel></Border>
+            </StackPanel>
+          </TabItem>
+          <TabItem Header="Appearance">
+            <StackPanel>
+              <TextBlock Text="Make it yours" Style="{StaticResource SectionTitle}"/>
+              <TextBlock Text="Changes appear immediately." Style="{StaticResource Caption}"/>
+              <Border Style="{StaticResource Card}"><StackPanel>
+                <TextBlock Text="Theme" FontWeight="SemiBold"/>
+                <ComboBox x:Name="ThemeChoice" SelectedIndex="0" Margin="0,10,0,0"><ComboBoxItem Content="System"/><ComboBoxItem Content="Light"/><ComboBoxItem Content="Dark"/></ComboBox>
+              </StackPanel></Border>
+              <Border Style="{StaticResource Card}"><StackPanel>
+                <TextBlock Text="Background transparency" FontWeight="SemiBold"/>
+                <TextBlock Text="0% solid · 100% clear. Text stays visible." Style="{StaticResource Caption}" Margin="0,4,0,20"/>
+                <DockPanel><TextBlock Text="Circle widget"/><TextBlock x:Name="CircleTransparencyValue" HorizontalAlignment="Right"/></DockPanel>
+                <Slider x:Name="CircleTransparency" Minimum="0" Maximum="100" TickFrequency="1" IsSnapToTickEnabled="True" SmallChange="1" LargeChange="10" Margin="0,10,0,22" AutomationProperties.Name="Circle background transparency percent"/>
+                <DockPanel><TextBlock Text="Slim edge bar"/><TextBlock x:Name="EdgeTransparencyValue" HorizontalAlignment="Right"/></DockPanel>
+                <Slider x:Name="EdgeTransparency" Minimum="0" Maximum="100" TickFrequency="1" IsSnapToTickEnabled="True" SmallChange="1" LargeChange="10" Margin="0,10,0,22" AutomationProperties.Name="Edge bar background transparency percent"/>
+                <DockPanel><TextBlock Text="Details panel"/><TextBlock x:Name="PanelTransparencyValue" HorizontalAlignment="Right"/></DockPanel>
+                <Slider x:Name="PanelTransparency" Minimum="0" Maximum="100" TickFrequency="1" IsSnapToTickEnabled="True" SmallChange="1" LargeChange="10" Margin="0,10,0,0" AutomationProperties.Name="Details background transparency percent"/>
+              </StackPanel></Border>
+            </StackPanel>
+          </TabItem>
+          <TabItem Header="Alerts">
+            <StackPanel>
+              <TextBlock Text="Know when to slow down" Style="{StaticResource SectionTitle}"/>
+              <TextBlock Text="Windows notifications when remaining quota runs low." Style="{StaticResource Caption}"/>
+              <Border Style="{StaticResource Card}"><StackPanel>
+                <CheckBox x:Name="Alerts" Content="Low-quota notifications" Margin="0,0,0,18"/>
+                <Grid><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="18"/><ColumnDefinition/></Grid.ColumnDefinitions>
+                  <StackPanel><TextBlock Text="Warning (%)"/><TextBox x:Name="Warning" Margin="0,8,0,0" AutomationProperties.Name="Warning remaining percent"/></StackPanel>
+                  <StackPanel Grid.Column="2"><TextBlock Text="Critical (%)"/><TextBox x:Name="Critical" Margin="0,8,0,0" AutomationProperties.Name="Critical remaining percent"/></StackPanel>
+                </Grid>
+                <TextBlock Text="Critical must be lower than warning." Style="{StaticResource Caption}" Margin="0,12,0,0"/>
+              </StackPanel></Border>
+            </StackPanel>
+          </TabItem>
+          <TabItem Header="Advanced">
+            <StackPanel>
+              <TextBlock Text="Connection" Style="{StaticResource SectionTitle}"/>
+              <Border Style="{StaticResource Card}"><StackPanel>
+                <TextBlock Text="Codex executable" FontWeight="SemiBold"/>
+                <TextBlock Text="Leave blank to find Codex automatically." Style="{StaticResource Caption}"/>
+                <TextBox x:Name="Executable" Margin="0,12,0,0" AutomationProperties.Name="Codex executable path"/>
+                <Button Content="Browse…" Click="Browse" HorizontalAlignment="Left" Margin="0,8,0,0"/>
+                <TextBlock Text="Uses your existing sign-in. No API key required." Style="{StaticResource Caption}" Margin="0,12,0,0"/>
+              </StackPanel></Border>
+              <TextBlock Text="Gemini App" Style="{StaticResource SectionTitle}"/>
+              <Border Style="{StaticResource Card}" Margin="0,8,0,0"><StackPanel>
+                <TextBlock x:Name="GeminiConnection" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                <TextBlock Text="Uses an app-private Edge WebView2 session for gemini.google.com/usage. Cookies stay in the private profile." Style="{StaticResource Caption}"/>
+                <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
+                  <Button x:Name="GeminiSignInButton" Content="Sign in to Gemini App" Click="SignInGeminiApp"/>
+                  <Button x:Name="GeminiSignOutButton" Content="Sign out" Click="SignOutGeminiApp" Margin="8,0,0,0"/>
+                </StackPanel>
+                <TextBlock x:Name="GeminiNotice" Style="{StaticResource Caption}" Margin="0,8,0,0"/>
+              </StackPanel></Border>
+              <TextBlock Text="Antigravity" Style="{StaticResource SectionTitle}"/>
+              <Border Style="{StaticResource Card}" Margin="0,8,0,0"><StackPanel>
+                <TextBlock x:Name="AgConnection" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                <TextBlock Text="Reads quota silently via agy CLI inside a hidden desktop. Uses your existing agy sign-in." Style="{StaticResource Caption}"/>
+                <Expander Header="Legacy Google OAuth fallback (optional)" IsExpanded="False" Margin="0,10,0,0" Foreground="{DynamicResource MutedBrush}" FontSize="11" Expanded="OnExpanderToggled" Collapsed="OnExpanderToggled">
+                  <StackPanel Margin="0,8,0,0" TextElement.FontSize="13">
+                    <StackPanel Orientation="Horizontal">
+                      <Button x:Name="AgSignInButton" Content="Sign in with Google" Click="SignInAntigravity"/>
+                      <Button x:Name="AgSignOutButton" Content="Sign out" Click="SignOutAntigravity" Margin="8,0,0,0"/>
+                    </StackPanel>
+                    <TextBlock x:Name="AgNotice" Style="{StaticResource Caption}" Margin="0,8,0,0"/>
+                    <TextBlock Text="Custom OAuth client (optional)" Margin="0,12,0,0" FontWeight="SemiBold"/>
+                    <TextBox x:Name="AgClientId" Margin="0,8,0,0" AutomationProperties.Name="Custom OAuth client ID"/>
+                    <PasswordBox x:Name="AgClientSecret" Margin="0,8,0,0" AutomationProperties.Name="Custom OAuth client secret"/>
+                    <TextBlock Text="Only needed if Google rejects the default client. Used when you sign in, then stored encrypted for your Windows account. Never written to settings." Style="{StaticResource Caption}"/>
+                  </StackPanel>
+                </Expander>
+              </StackPanel></Border>
+            </StackPanel>
+          </TabItem>
+        </TabControl>
+      </StackPanel>
+    </ScrollViewer>
+    <StackPanel Grid.Row="2" Margin="20,6,20,14">
+      <TextBlock x:Name="Validation" Text="Changes save automatically" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" FontSize="11" Margin="0,0,0,7"/>
+      <Button Click="Save" Background="{DynamicResource AccentBrush}" Foreground="{DynamicResource AccentTextBrush}" BorderThickness="0" Padding="12,8" FontWeight="SemiBold"><TextBlock Text="Done" Foreground="{DynamicResource AccentTextBrush}"/></Button>
+    </StackPanel>
+  </Grid>
+</UserControl>

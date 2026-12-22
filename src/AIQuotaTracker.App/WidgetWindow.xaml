@@ -1,0 +1,50 @@
+<Window x:Class="AIQuotaTracker.App.WidgetWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:local="clr-namespace:AIQuotaTracker.App" Title="AI Quota indicator" Width="96" Height="96" WindowStyle="None" ResizeMode="NoResize" AllowsTransparency="True" Background="Transparent" ShowInTaskbar="False" Topmost="True" ShowActivated="False" MouseEnter="OnHoverEnter" MouseLeave="OnHoverLeave" PreviewMouseLeftButtonDown="PointerDown" PreviewMouseMove="PointerMove" PreviewMouseLeftButtonUp="PointerUp" MouseRightButtonUp="RightClickOpenDetails">
+  <Button ToolTipService.IsEnabled="False" Click="OpenDetails" AutomationProperties.Name="Hover to flip AI quota coin, scroll to switch provider, click for details" Padding="0" Margin="2" Width="92" Height="92" Background="Transparent" BorderBrush="Transparent" Cursor="Hand">
+    <Button.Clip><EllipseGeometry Center="46,46" RadiusX="46" RadiusY="46"/></Button.Clip>
+    <Button.Template><ControlTemplate TargetType="Button"><ContentPresenter/></ControlTemplate></Button.Template>
+    <Grid Width="92" Height="92">
+      <Ellipse Fill="#01000000"/>
+      <Grid x:Name="CoinRoot" Width="92" Height="92" RenderTransformOrigin="0.5,0.5">
+        <Grid.RenderTransform><ScaleTransform x:Name="CoinScale" ScaleX="1" ScaleY="1"/></Grid.RenderTransform>
+        <Ellipse Fill="{DynamicResource CircleGlassBrush}"/>
+        <Ellipse Stroke="{DynamicResource BorderBrush}" StrokeThickness="0.75" Margin="0.5"/>
+        <!-- Front face: dual rings, minimal model glyph, and color-matched 5h / weekly numbers -->
+        <Grid x:Name="FrontFace">
+          <local:QuotaRing x:Name="Ring" Five="{Binding FiveValue}" Week="{Binding WeekValue}" FiveBrush="{Binding FiveBrush}" WeekBrush="{Binding WeekBrush}" FiveStale="{Binding FiveStale}" WeekStale="{Binding WeekStale}" FiveExhausted="{Binding FiveExhausted}" WeekExhausted="{Binding WeekExhausted}" Margin="2"/>
+          <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+            <Viewbox Width="9" Height="9" Margin="0,0,0,2.5" HorizontalAlignment="Center" Visibility="{Binding SwitcherVisibility}" RenderTransformOrigin="0.5,0.5">
+              <Viewbox.RenderTransform><ScaleTransform x:Name="FrontGlyphScale" ScaleX="1" ScaleY="1"/></Viewbox.RenderTransform>
+              <Canvas Width="16" Height="16"><Path Data="{Binding ProviderGlyph}" Fill="{Binding ProviderGlyphBrush}"/></Canvas>
+            </Viewbox>
+            <TextBlock Text="{Binding FiveCompact}" Visibility="{Binding CompactFiveVisibility}" FontFamily="Segoe UI" FontWeight="Medium" FontSize="18" LineHeight="18" LineStackingStrategy="BlockLineHeight" Foreground="{Binding FiveBrush}" HorizontalAlignment="Center"/>
+            <TextBlock Text="{Binding WeekCompact}" FontFamily="Segoe UI" FontWeight="Normal" FontSize="11" LineHeight="12" LineStackingStrategy="BlockLineHeight" Foreground="{Binding WeekBrush}" Opacity="0.9" HorizontalAlignment="Center" Margin="0,2.5,0,0"/>
+          </StackPanel>
+        </Grid>
+        <!-- Back face: glyph + provider name, reset countdowns, and a Details pill -->
+        <Grid x:Name="BackFace" Visibility="Collapsed">
+          <Ellipse Margin="3" Stroke="{DynamicResource BorderBrush}" StrokeThickness="1" Opacity="0.5"/>
+          <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Width="66">
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,0,0,4" RenderTransformOrigin="0.5,0.5">
+              <StackPanel.RenderTransform><ScaleTransform x:Name="BackHeaderScale" ScaleX="1" ScaleY="1"/></StackPanel.RenderTransform>
+              <Viewbox Width="7.5" Height="7.5" Margin="0,0,3.5,0" VerticalAlignment="Center" Visibility="{Binding SwitcherVisibility}">
+                <Canvas Width="16" Height="16"><Path Data="{Binding ProviderGlyph}" Fill="{Binding ProviderGlyphBrush}"/></Canvas>
+              </Viewbox>
+              <TextBlock Text="{Binding BackModeLabel}" FontSize="8" FontWeight="SemiBold" Foreground="{DynamicResource MutedBrush}" Opacity="0.75" MaxWidth="54" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Visibility="{Binding CompactFiveVisibility}">
+              <TextBlock Text="5h " FontSize="8" FontWeight="SemiBold" Foreground="{Binding FiveBrush}"/>
+              <TextBlock Text="{Binding FiveResetCompact}" FontSize="9.5" FontWeight="SemiBold"/>
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,1.5,0,5">
+              <TextBlock Text="W " FontSize="8" FontWeight="SemiBold" Foreground="{Binding WeekBrush}"/>
+              <TextBlock Text="{Binding WeekResetCompact}" FontSize="9.5" FontWeight="Medium"/>
+            </StackPanel>
+            <Border x:Name="MorePill" Background="{DynamicResource ButtonHoverBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="8" Padding="8,1.5" HorizontalAlignment="Center">
+              <TextBlock Text="Details" FontSize="8" FontWeight="SemiBold"/>
+            </Border>
+          </StackPanel>
+        </Grid>
+      </Grid>
+    </Grid>
+  </Button>
+</Window>
