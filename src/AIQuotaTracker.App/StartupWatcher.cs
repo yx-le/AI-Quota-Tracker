@@ -11,7 +11,7 @@ internal sealed class StartupWatcher : IDisposable
     private void Tick(object? sender, EventArgs e)
     {
         if (!StartupRegistration.IsEnabled) { Application.Current.Shutdown(); return; }
-        var running = CodexLocator.IsRunning() || AntigravityLocator.IsRunning();
+        var running = CodexLocator.IsRunning() || AntigravityLocator.IsRunning() || GeminiAppLocator.IsRunning();
         if (running && !wasRunning)
         {
             if (Mutex.TryOpenExisting(@"Local\AIQuotaTracker", out var active)) active.Dispose();

@@ -21,7 +21,7 @@ public sealed class TrackerController : IDisposable
     private readonly DpapiTokenStore tokenStore;
     private readonly AntigravityOAuthClient oauth;
     private readonly AntigravityCloudSource cloudAntigravity;
-    private DateTimeOffset lastAgAttempt = DateTimeOffset.MinValue, lastAgProcessCheck = DateTimeOffset.MinValue, lastGeminiAttempt = DateTimeOffset.MinValue;
+    private DateTimeOffset lastAgAttempt = DateTimeOffset.MinValue, lastAgProcessCheck = DateTimeOffset.MinValue, lastGeminiProcessCheck = DateTimeOffset.MinValue, lastGeminiAttempt = DateTimeOffset.MinValue;
     private bool lastCodexRunning, lastAgRunning;
     private string lastTrayState = "";
     private readonly Forms.ToolStripMenuItem trayQuota;
@@ -134,6 +134,7 @@ public sealed class TrackerController : IDisposable
         var target = focusSwitch.OnWindowObserved(group, Settings, id =>
             ViewModel.IsProviderReadable(id)
             || (id == "Codex" && ViewModel.CodexRunning)
+            || (id == "GeminiApp" && ViewModel.GeminiRunning)
             || (id is "Gemini" or "ClaudeGpt" && ViewModel.AntigravityRunning));
         if (target is null || (Settings.ActiveProvider == target && ViewModel.ResolvedProvider == target)) return;
         var prevResolved = ViewModel.ResolvedProvider;
@@ -157,6 +158,8 @@ public sealed class TrackerController : IDisposable
             // Process enumeration is cheap but not free: check Antigravity every few seconds.
             if (!Settings.MonitorAntigravity) ViewModel.AntigravityRunning = false;
             else if (utcNow - lastAgProcessCheck >= TimeSpan.FromSeconds(3)) { lastAgProcessCheck = utcNow; ViewModel.AntigravityRunning = AntigravityLocator.IsRunning(); }
+            if (!Settings.MonitorGeminiApp) ViewModel.GeminiRunning = false;
+            else if (utcNow - lastGeminiProcessCheck >= TimeSpan.FromSeconds(3)) { lastGeminiProcessCheck = utcNow; ViewModel.GeminiRunning = GeminiAppLocator.IsRunning(); }
         }
         var running = ViewModel.AnyRunning;
         if (Settings.FloatingWidget && (!Settings.OnlyWhileCodexRunning || running))

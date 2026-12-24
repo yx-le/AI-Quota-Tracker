@@ -28,6 +28,7 @@ public sealed class TrackerViewModel : INotifyPropertyChanged
     public bool AntigravitySignedIn { get; set; }
     public bool Busy { get; set; }
     public bool CodexRunning { get; set; }
+    public bool GeminiRunning { get; set; }
     public bool AntigravityRunning { get; set; }
     public TrackerSettings Settings { get; set; } = new();
 
@@ -180,7 +181,7 @@ public sealed class TrackerViewModel : INotifyPropertyChanged
         : $"Last reading {snapshot.ObservedAt.ToLocalTime():ddd HH:mm:ss} · {(int)Math.Max(0, (Now - snapshot.ObservedAt).TotalMinutes)}m ago";
     public string Connection => CodexRunning ? "Codex is running" : "Codex is not running";
     public string RefreshLabel => Busy ? "Updating…" : "Refresh";
-    public bool AnyRunning => (Settings.MonitorCodex && CodexRunning) || (Settings.MonitorAntigravity && AntigravityRunning);
+    public bool AnyRunning => (Settings.MonitorCodex && CodexRunning) || (Settings.MonitorGeminiApp && GeminiRunning) || (Settings.MonitorAntigravity && AntigravityRunning);
 
     // ----- Details panel: Codex -----
     private WindowView View(QuotaWindow? window, bool stale, string healthy)
@@ -267,7 +268,7 @@ public sealed class TrackerViewModel : INotifyPropertyChanged
         GeminiAppFive.Reset, GeminiAppWeek.Reset, AgGeminiFive.Reset, AgGeminiWeek.Reset, AgClaudeFive.Reset, AgClaudeWeek.Reset,
         CompactFiveVisibility, CodexFiveVisibility, GeminiAppFiveVisibility, AgGeminiFiveVisibility, AgClaudeFiveVisibility,
         Snapshot.HasData, GeminiAppSnapshot.HasData, AgSnapshot.HasData, Busy, string.Join(",", Settings.CardOrder),
-        Settings.ActiveProvider, ResolvedProvider, Settings.MonitorCodex, Settings.EnableAutoProvider, CodexRunning, AntigravityRunning);
+        Settings.ActiveProvider, ResolvedProvider, Settings.MonitorCodex, Settings.EnableAutoProvider, CodexRunning, GeminiRunning, AntigravityRunning);
 
     public event PropertyChangedEventHandler? PropertyChanged;
     public void Notify() => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(null));

@@ -74,9 +74,9 @@
               </StackPanel></Border>
               <TextBlock Text="Launch and visibility" Style="{StaticResource SectionTitle}"/>
               <Border Style="{StaticResource Card}" Margin="0,8,0,0"><StackPanel>
-                <CheckBox x:Name="Startup" Content="Automatically launch with Codex or Antigravity" Click="ChangeStartup" Margin="0,0,0,0"/>
+                <CheckBox x:Name="Startup" Content="Automatically launch with Codex, Gemini, or Antigravity" Click="ChangeStartup" Margin="0,0,0,0"/>
                 <TextBlock Text="Starts a quiet watcher at Windows sign-in." Style="{StaticResource Caption}"/>
-                <CheckBox x:Name="OnlyRunning" Content="Show only while Codex or Antigravity is running" Margin="0,10,0,0"/>
+                <CheckBox x:Name="OnlyRunning" Content="Show only while a monitored AI app is running" Margin="0,10,0,0"/>
                 <TextBlock Text="The tray icon remains available." Style="{StaticResource Caption}"/>
               </StackPanel></Border>
             </StackPanel>
